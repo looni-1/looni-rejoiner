@@ -10,7 +10,7 @@ It never asks for your Roblox cookie or password.
 - Rejoins when Roblox crashes or closes, you get kicked or disconnected, you land back on the home menu, loading gets stuck, the app stops responding, or the screen freezes
 - Rejoins if you land in a different place than your link
 - Follow mode: pick a group of accounts. When the main account drops, the rest rejoin too, or everyone rejoins when any of them drops
-- Parties: follow accounts on other PCs, like your friends', with a short code. Join one to farm together, leave when you're done
+- Parties: follow accounts on other PCs, like your friends', with a short code. Join one to farm together, leave when you're done. The leader can lock it, kick people, and send everyone to the same private server
 - Restarts Roblox before it runs out of memory, and on a schedule if you want (every N hours in game)
 - Stops and pings you on Discord if you get banned
 - Waits for the internet to come back before rejoining
@@ -19,7 +19,7 @@ It never asks for your Roblox cookie or password.
 - Live dashboard: CPU and RAM, one row per package with username, status and time since the last restart, plus the latest log lines
 - Pause from the dashboard to play by hand, then resume
 - Discord webhook: one status embed per device that is edited in place, with a screenshot, so several devices can share one channel. It shows CPU, RAM and uptime, then for each account the current session, total time with % in game, and rejoins for this run and in total (one short line each with more than 3 accounts). Totals are kept when the rejoiner restarts. It also shows when it is paused or was stopped from the dashboard
-- Updates itself from this repo (menu option 10)
+- Updates itself from this repo (menu option 10), and the dashboard tells you when there's a new version
 - Keeps running after Termux is closed, and the dashboard opens by itself when you open Termux again
 
 ## Requirements
@@ -92,7 +92,7 @@ Option 7 also has the **scheduled restart** (every N hours in game, off by defau
 
 Settings are saved in `~/.rejoin.json` and apply from the next rejoin. The log is `~/rejoin.log`.
 
-Option 10 downloads the newest version from this repo. If the rejoiner is running, stop it on the dashboard and start it again (option 1 or 2) so it uses the new version.
+Option 10 downloads the newest version from this repo. If the rejoiner is running, stop it on the dashboard and start it again (option 1 or 2) so it uses the new version. While it runs, it looks for a new version every 6 hours and shows a line on the dashboard when there is one. It never updates by itself.
 
 `rejoin check` is the same as option 8. `rejoin test` runs the self-check.
 
@@ -107,13 +107,13 @@ When a trigger account drops, the rest of the group rejoins too. Accounts outsid
 
 The group is shared by all MuMu instances on the same PC, so you set it up once. On the other instances, start with option 2 and pick "Follow with this group". An instance started with option 1 never rejoins because of the others, but its accounts can still trigger the group.
 
-Every account rejoins with its own link, so give them the same link if they should end up in the same server.
+Every account rejoins with its own link, so give them the same link if they should end up in the same server. In a party, the leader can set [one link for everyone](#one-link-for-the-whole-party).
 
 A drop is anything that makes the rejoiner restart an account that was in game, including scheduled restarts. Pauses, bans, failed joins and rejoins caused by following don't count, and neither does an account that has failed 3 times in a row, so accounts can't keep restarting each other.
 
 In follow mode the rejoiner adds a small script, `zz-rejoiner.luau`, to every executor autoexecute folder it finds each time Roblox starts. It writes down who is in your server, so follow mode also notices an account that is in game but not in your server: if an account your group follows was there and has been missing for 45 seconds, the group rejoins. Without an executor, follow mode still works for drops. Starting with option 1 removes the script the next time Roblox starts.
 
-The dashboard shows whether the main account is being seen, like `Following Name (MuMu 0, seen 12s ago)`. If it says `not running` or `never seen`, a drop on that account won't be noticed.
+The dashboard shows whether the main account is being seen, like `Following Name - MuMu 0, seen 12s ago`. If it says `not running` or `never seen`, a drop on that account won't be noticed.
 
 ### Parties
 
@@ -121,16 +121,39 @@ A party lets devices on different PCs follow each other. On one PC you don't nee
 
 - **Make a party** gives you a code like `K7M2-QX4P`. Send it to your friends
 - **Join a party** by typing the code, or paste it into Termux
-- **Lock it** once everyone is in, and nobody else can join, even with the code. Only the device that made the party can lock or unlock it, so if it leaves or switches, the party stays locked
+- **Pick a name** when you make or join one, so the others know whose accounts are whose. They see it as `Jake (roblox_username)`. Each device has its own, so type the same one on all of yours. Change it any time with **Change My Name**. Anyone can pick any name, so go by the username if it matters
 - **Leave it** or type another code to switch. You can be in one party at a time
 
 If you clone an instance, clone it first and then join on each one. A copy of a device that is already in a party shares its key, so the two keep pushing each other off the live connection
 
+The dashboard lists the other accounts in the party, with the ones that need attention first: offline, not in game, then in game, and how long ago each one last dropped.
+
 Then start follow mode (option 2). Accounts in the party show up in the list, and the group is shared by the whole party. Press **5** on the dashboard to see the code again.
+
+#### Leading a party
+
+The device that made the party leads it. Only the leader can:
+
+- **Lock it** once everyone is in, and nobody else can join, even with the code
+- **Kick someone:** pick an account, and its whole device is removed with every account on it. They still have the code, so lock the party too (it asks)
+- **Set the party link** for everyone, see below
+- **Make someone else leader.** Only the new leader can give it back
+
+If the leader leaves without picking a new one, the party keeps working, but nobody can do these things anymore.
+
+#### One link for the whole party
+
+The leader can set one private server link, and everyone's accounts join it instead of their own. When the leader changes it, everyone in game moves to the new server. Moving doesn't count as a drop. When it's removed, everyone goes back to their own link from their next join.
+
+If a party already has a link when you join, it asks you first. If the leader sets one later, your accounts move to it. To opt out, pick **Use My Own Link** in option 3 at any time.
+
+Everyone in the party can see the link, also after they leave or get kicked.
+
+#### How it works
 
 A party ends by itself after 24 hours with nobody running in it, and its code stops working. Your device stays in the party through restarts until you leave.
 
-Anyone in the party can see its usernames and change its group, so only share the code with people you trust. Each device gets its own key when it joins, so nobody can fake a disconnect for an account that is running on another device.
+Anyone in the party can see its names and usernames and change its group, so only share the code with people you trust. Each device gets its own key when it joins, so nobody can fake a disconnect for an account that is running on another device.
 
 Each device keeps a live connection to the party server, so the others hear about a join or drop within a few seconds. If a device in the group goes silent, the rejoiner checks twice before it follows:
 
@@ -141,7 +164,7 @@ If there's no live connection, the dashboard doesn't show `live` and the rejoine
 
 If the server can't be reached, rejoining and following on your own PC keep working. The party code only stays in Termux's own storage, where other apps can't read it. A party holds up to 50 accounts and 50 devices. Each internet connection can make or join about 10 parties a minute, and each device can update about 10 times a minute.
 
-The party server is built in and free to use, so there is nothing to set up. While you're in a party, it gets the usernames on your device, whether they're in game and when they last dropped. Never your password, cookie or server link. If you're not in a party, nothing is sent.
+The party server is built in and free to use, so there is nothing to set up. While you're in a party, it gets the name you picked, the usernames on your device, whether they're in game and when they last dropped. Never your password, cookie or your own server link. If the leader sets a party link, that one link is stored on the server until it's removed or the party ends. If you're not in a party, nothing is sent.
 
 ### How devices on one PC talk
 
