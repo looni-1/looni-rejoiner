@@ -95,7 +95,7 @@ Option 7 also has the **scheduled restart** (every N hours in game, off by defau
 
 **Daily summary** posts one message per device after midnight (the device's own clock), with how much of the day each account was in game, the rejoins and why they happened. It's on by default and needs a webhook. Time spent paused doesn't count against you. If the rejoiner was off at midnight, it posts the next time it starts.
 
-**Copy setup** saves you from typing everything again on a new MuMu instance on the same PC. Install the rejoiner there first, then:
+**Copy setup** saves you from typing everything again on a new MuMu instance on the same PC. Install the rejoiner there and set up [root](#root) first, then:
 
 1. On the instance that works, open option 7, pick **Copy setup** and press Enter. It shows a code
 2. On the new one, open the same thing and type the code
@@ -106,11 +106,13 @@ Settings are saved in `~/.rejoin.json` and apply from the next rejoin. The log i
 
 Option 10 downloads the newest version from this repo and checks that it works on your device before it replaces the old one. Then it offers to restart the rejoiner, and to update the other MuMu instances on the same PC. Restarting also restarts Roblox. While it runs, it looks for a new version every 6 hours and shows a line on the dashboard when there is one. It never updates by itself.
 
+Coming from a version without the PC dashboard: this once, use option 10 on every instance, then stop each one and start it again.
+
 `rejoin check` is the same as option 8. `rejoin test` runs the self-check.
 
 ### Dashboard on your PC
 
-A page in your browser that shows every MuMu instance on this PC: who is in game and for how long, today's time in game and rejoins, CPU and RAM, the log, recent rejoins and your party. You can pause, rejoin, update or stop one instance or all of them.
+A page in your browser that shows every MuMu instance on this PC: who is in game and for how long, today's % in game and rejoins, CPU and RAM, the log, recent rejoins and your party. You can pause, rejoin, update or stop one instance, and pause, rejoin or update all of them.
 
 To get it, open **PowerShell** on your PC (not Termux) and paste this. It puts **Looni Dashboard** on your desktop:
 
@@ -118,13 +120,13 @@ To get it, open **PowerShell** on your PC (not Termux) and paste this. It puts *
 iwr -UseBasicParsing https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/dashboard.bat -OutFile "$([Environment]::GetFolderPath('Desktop'))\Looni Dashboard.bat"
 ```
 
-Double-click it. A small window opens and the page opens at `http://localhost:4488`. Keep that window open while you use the page. Closing it only closes the dashboard, rejoining keeps going. Run the command again to update the dashboard itself.
+Double-click it. A small window opens and the page opens at `http://localhost:4488`. Keep that window open while you use the page. Closing it only closes the dashboard, rejoining keeps going. To update the dashboard itself, close its window, run the command again and open it from your desktop.
 
 - **Update all** goes one instance at a time and waits until it's back in game before the next one. If one fails, it stops there
 - **Stop** can only be undone in Termux. For a break, use **Pause**
 - An instance that says **No answer** was just stopped or is on a version from before the dashboard. Update it once with option 10, then stop and start it
 
-It works on Windows with MuMu, through the folder MuMu shares with the PC. The page only opens on your own PC. While it's open, each instance writes its status and the last lines of its log to that folder about every 5 seconds, and removes them again after you close it. Your links, webhook and party code are never written there. Other apps in your instances can also use that folder, so in theory they could press the same buttons.
+It works on Windows with MuMu, through the folder MuMu shares with the PC. The page only opens on your own PC. While it's open, each instance writes its status and the last lines of its log to that folder about every 5 seconds, and removes them again after you close it. The dashboard never writes your links, webhook or party code there. Other apps in your instances can also use that folder, so in theory they could press the same buttons.
 
 ### Follow mode
 

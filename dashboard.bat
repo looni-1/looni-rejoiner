@@ -33,10 +33,11 @@ button:disabled { opacity: .45; cursor: default; }
 button.main { background: var(--accent); border-color: var(--accent); color: #0b1416; font-weight: 600; }
 button.main:hover { background: #7dd6e2; }
 button.danger:hover { background: #4a2022; border-color: #6b2b2d; }
-#say { min-height: 22px; margin: -8px 0 16px; color: var(--soft); }
+#say { min-height: 38px; margin: -16px 0 8px; padding: 8px 0; color: var(--soft); position: sticky; top: 0; z-index: 1; background: var(--ground); }
 #say.bad { color: #ff8f8f; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: start; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card.odd { border-color: #7a5a14; }
 .card > header { margin: 0; flex-wrap: nowrap; align-items: start; gap: 12px; }
 .card h2, .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card h2 + .soft { font-size: 13px; }
@@ -46,6 +47,7 @@ button.danger:hover { background: #4a2022; border-color: #6b2b2d; }
 .acc + .acc { border-top: 1px solid var(--line); padding-top: 14px; }
 .big { grid-column: 1 / -1; font-size: 28px; line-height: 1.2; font-weight: 650; font-variant-numeric: tabular-nums; }
 .big.text { font-size: 22px; }
+.big small { font-size: 14px; font-weight: 400; color: var(--soft); }
 .facts { grid-column: 1 / -1; font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .end { margin-top: auto; display: grid; gap: 12px; }
 .meta { font-size: 13px; color: var(--soft); }
@@ -59,6 +61,11 @@ td { padding: 7px 12px 7px 0; border-top: 1px solid var(--line); overflow-wrap: 
 td:last-child { padding-right: 0; }
 tr:first-child td { border-top: 0; }
 td.when { width: 74px; color: var(--soft); font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .lower td { display: block; border-top: 0; padding: 0; width: auto; }
+  .lower tr { display: block; padding: 8px 0; border-top: 1px solid var(--line); }
+  .lower tr:first-child { border-top: 0; }
+}
 .empty { border: 1px dashed var(--line); border-radius: 12px; padding: 40px 24px; text-align: center; }
 .empty h2 { margin-bottom: 6px; }
 dialog { margin: auto; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 22px; max-width: 420px; }
@@ -88,13 +95,25 @@ function morph(old, now) {
   if (old.nodeType === 3) { if (old.data !== now.data) old.data = now.data; return; }
   for (const { name } of [...old.attributes]) if (!now.hasAttribute(name) && !(name === "open" && old.nodeName === "DETAILS")) old.removeAttribute(name);
   for (const { name, value } of now.attributes) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
-  const a = [...old.childNodes], b = [...now.childNodes];
-  b.forEach((kid, i) => (a[i] ? morph(a[i], kid) : old.append(kid)));
-  a.slice(b.length).forEach((kid) => kid.remove());
+  const key = (n) => n.dataset && n.dataset.key, kids = [...now.childNodes], keep = new Set(kids.map(key));
+  kids.forEach((kid, i) => {
+    let was = old.childNodes[i];
+    if (key(kid)) {
+      const same = [...old.childNodes].find((n) => key(n) === key(kid));
+      if (same && same !== was) {
+        while (old.childNodes[i] !== same && !keep.has(key(old.childNodes[i]) || 0)) old.childNodes[i].remove();
+        if (old.childNodes[i] !== same) old.insertBefore(same, old.childNodes[i]);
+      } else if (!same) return old.insertBefore(kid, was || null);
+      was = same;
+    } else if (was && key(was)) return old.insertBefore(kid, was);
+    was ? morph(was, kid) : old.append(kid);
+  });
+  while (old.childNodes.length > kids.length) old.lastChild.remove();
 }
 
 const two = (n) => String(n).padStart(2, "0");
 const clock = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`; };
+const brief = (s) => clock(s).replace(/^0:0?/, "");
 const span = (s) => { const m = Math.max(0, Math.floor(s / 60)); return m < 60 ? `${m}m` : m < 2880 ? `${Math.floor(m / 60)}h ${two(m % 60)}m` : `${Math.floor(m / 1440)} days`; };
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const nowOf = (u) => u.s.updated + u.age + (Date.now() - u.at) / 1000;
@@ -116,7 +135,15 @@ function mark(status) {
     status);
 }
 
-const btn = (text, job, u, more = {}) => h("button", { type: "button", "data-do": job, "data-id": u && u.id, ...more }, text);
+const btn = (text, job, u, more = {}) => h("button", { type: "button", "data-do": job, "data-key": job, "data-id": u && u.id, ...more }, text);
+
+const mode = (u) => u.s.mode.replace(/^Following (.*?)( - .*seen \d+s ago)$/, "Follows $1").replace(/^.* is the main account, .*$/, "Main account");
+
+function doing(a, now) {
+  if (a.status === "Rejoining" && a.next > now) return `Next try in ${brief(a.next - now)}`;
+  if (a.status === "Joining") return `Loading for ${brief(now - a.since)}`;
+  return { Rejoining: "About to join", Starting: "Getting ready", Paused: "Resume to rejoin", Banned: "Not watched anymore", "No Internet": "Waiting for the internet" }[a.status] || a.status;
+}
 
 function account(u, a, many) {
   const now = nowOf(u), day = u.s.day.accounts[a.pkg], on = u.s.day.on;
@@ -126,20 +153,23 @@ function account(u, a, many) {
     day ? plural(day.rejoins, "rejoin") : null,
     a.fails > 1 && !inGame ? `${a.fails} failed tries in a row` : null,
   ].filter(Boolean).join(" · ");
-  return h("div", { class: "acc" },
+  return h("div", { class: "acc", "data-key": a.pkg },
     h("div", { class: "name" }, a.name === "?" ? "Not logged in" : a.name),
     many ? mark(a.status) : h("span", {}),
-    h("div", { class: inGame ? "big" : "big text" }, inGame ? clock(now - a.game_since) : a.status),
+    h("div", { class: inGame ? "big" : "big text" }, inGame ? [clock(now - a.game_since), " ", h("small", {}, "in game")] : doing(a, now)),
     h("div", { class: "facts" }, facts || "Nothing counted yet today"),
-    many && h("div", { class: "row", style: "grid-column:1/-1;margin-top:8px" }, btn("Rejoin", "rejoin", u, { "data-pkg": a.pkg, disabled: busy.has(u.id) || u.s.paused || a.status === "Banned" })));
+    many && h("div", { class: "row", style: "grid-column:1/-1;margin-top:8px" }, btn("Rejoin", "rejoin", u, { "data-pkg": a.pkg, "aria-label": `Rejoin ${a.name}`, disabled: busy.has(u.id) || u.s.paused || a.status === "Banned" })));
 }
 
 function card(u) {
   const many = u.s.accounts.length > 1, off = busy.has(u.id), name = title(u), tag = u.s.index >= 0 ? `MuMu ${u.s.index}` : "";
-  if (!isLive(u)) return idle(name, isStopped(u) ? "Stopped" : "Not running", "Start it again in Termux with option 1 or 2.", u.s.accounts.map((a) => a.name).join(", "));
+  const who = u.s.accounts.map((a) => a.name).join(", ");
+  if (!isLive(u) && off) return idle(name, busy.get(u.id), "This can take a minute or two.", who, u.id);
+  if (!isLive(u) && !isStopped(u) && u.s.accounts.every((a) => a.status === "Banned")) return idle(name, "Banned", "Every account here is banned from the experience, so the rejoiner stopped.", who, u.id);
+  if (!isLive(u)) return idle(name, isStopped(u) ? "Stopped" : "Not running", "Start it again in Termux with option 1 or 2.", who, u.id);
   const worst = ["Banned", "No Internet", "Rejoining", "Joining", "Starting", "Paused"].find((x) => u.s.accounts.some((a) => a.status === x)) || "In Game";
-  return h("section", { class: "card", "aria-label": name },
-    h("header", {}, h("div", { style: "min-width:0" }, h("h2", {}, name), h("div", { class: "soft" }, [tag !== name && tag, u.s.mode].filter(Boolean).join(" · "))), mark(worst)),
+  return h("section", { class: worst === "In Game" || worst === "Paused" ? "card" : "card odd", "aria-label": name, "data-key": u.id },
+    h("header", {}, h("div", { style: "min-width:0" }, h("h2", { title: name }, name), h("div", { class: "soft" }, [tag !== name && tag, mode(u)].filter(Boolean).join(" · "))), mark(worst)),
     u.s.accounts.map((a) => account(u, a, many)),
     h("div", { class: "end" },
       h("div", { class: "meta" }, `CPU ${Math.round(u.s.cpu)}% · RAM ${Math.round(u.s.ram)}% · running for ${span(nowOf(u) - u.s.up)}`),
@@ -152,23 +182,23 @@ function card(u) {
       h("details", {}, h("summary", {}, "Log"), h("pre", { tabindex: "0" }, u.s.log.join("\n") || "Empty"))));
 }
 
-function idle(name, status, text, who) {
-  return h("section", { class: "card", "aria-label": name },
-    h("header", {}, h("div", { style: "min-width:0" }, h("h2", {}, name), h("div", { class: "soft" }, who)), mark(status)),
+function idle(name, status, text, who, key) {
+  return h("section", { class: "card", "aria-label": name, "data-key": key },
+    h("header", {}, h("div", { style: "min-width:0" }, h("h2", { title: name }, name), h("div", { class: "soft" }, who)), mark(status)),
     h("p", {}, text));
 }
 
 function silent() {
-  const groups = new Map(), now = Date.now() / 1000;
-  for (const line of seen) {
-    const m = /^(\w{1,20}) \d+ (\d+) (-?\d+) [01]/.exec(line);
-    if (!m || units.has(m[3]) || (m[3] < 0 && units.has(m[1])) || now - m[2] > 604800) continue;
-    const key = m[3] < 0 ? m[1] : `MuMu ${m[3]}`, g = groups.get(key) || { names: [], at: 0 };
-    g.names.push(m[1]); g.at = Math.max(g.at, +m[2]); groups.set(key, g);
+  const groups = new Map();
+  for (const { age, text } of seen) {
+    const m = /^(\w{1,20}) \d+ \d+ (-?\d+) [01]/.exec(text);
+    if (!m || units.has(m[2]) || (m[2] < 0 && units.has(m[1])) || age > 604800) continue;
+    const key = m[2] < 0 ? m[1] : `MuMu ${m[2]}`, g = groups.get(key) || { names: [], age, id: m[2] < 0 ? m[1] : m[2] };
+    g.names.push(m[1]); g.age = Math.min(g.age, age); groups.set(key, g);
   }
-  return [...groups].sort().map(([key, g]) => now - g.at < 120
-    ? idle(key, "No answer", "It was just stopped, or it's on an older version. If it's running, use option 10 (Update) there, then stop it and start it again.", g.names.join(", "))
-    : idle(key, "Not running", `Last seen ${span(now - g.at)} ago. Start it in Termux with option 1 or 2.`, g.names.join(", ")));
+  return [...groups].sort().map(([key, g]) => g.age < 120
+    ? idle(key, "No answer", "It was just stopped, or it's on an older version. If it's running, use option 10 (Update) there, then stop it and start it again.", g.names.join(", "), g.id)
+    : idle(key, "Not running", `Last seen ${span(g.age)} ago. Start it in Termux with option 1 or 2.`, g.names.join(", "), g.id));
 }
 
 function draw() {
@@ -176,7 +206,7 @@ function draw() {
   const early = Date.now() - born < 12000, quiet = early ? [] : silent(), anyNews = live.some((u) => u.s.news);
   const head = lost ? "Dashboard is closed" : accs.length ? `${inGame} of ${accs.length} in game` : early ? "Looking for your instances" : quiet.length ? "No instance is answering" : "Nothing running";
   document.title = accs.length && !lost ? `${inGame}/${accs.length} · Looni Rejoiner` : "Looni Rejoiner";
-  const idleAll = !live.length || rolling, paused = live.length && live.every((u) => u.s.paused);
+  const idleAll = lost || !live.length, paused = live.length && live.every((u) => u.s.paused);
   const past = all.flatMap((u) => u.s.history.map(([at, who, what]) => [at, who, what])).sort((a, b) => b[0] - a[0]).slice(0, 12);
   const party = live.find((u) => u.s.party && !u.s.party.ended), mine = new Set(all.flatMap((u) => u.s.accounts.map((a) => a.name.toLowerCase())));
   const mates = party ? party.s.party.mates.filter(([, name]) => !mine.has(name.replace(/^.*\((\w+)\)$/, "$1").toLowerCase())) : [];
@@ -188,13 +218,13 @@ function draw() {
       h("div", { class: "row" },
         paused ? btn("Resume all", "all-resume", null, { disabled: idleAll }) : btn("Pause all", "all-pause", null, { disabled: idleAll }),
         btn("Rejoin all", "all-rejoin", null, { disabled: idleAll || paused }),
-        btn("Update all", "all-update", null, { disabled: idleAll, class: anyNews ? "main" : null }))),
+        btn("Update all", "all-update", null, { disabled: idleAll || rolling, class: anyNews ? "main" : null }))),
     h("div", { id: "say", role: "status", class: said[1] ? "bad" : null }, said[0]),
-    all.length || quiet.length
+    lost ? null : all.length || quiet.length
       ? h("div", { class: "cards" }, all.map(card), quiet)
       : h("div", { class: "empty" }, early ? h("h2", {}, "One moment") : h("h2", {}, found ? "No instances yet" : "Can't find MuMu's shared folder"),
           h("p", {}, early ? "Running instances show up within a few seconds." : found ? "Start the rejoiner in MuMu (option 1 or 2) and it shows up here." : "Start the rejoiner once in MuMu, then come back here.")),
-    (past.length > 0 || party) && h("div", { class: "lower" },
+    !lost && (past.length > 0 || party) && h("div", { class: "lower" },
       past.length > 0 && h("section", { class: "panel" }, h("h3", {}, "Recent rejoins"),
         h("table", {}, h("tbody", {}, past.map(([at, who, what]) => h("tr", {}, h("td", { class: "when" }, when(at)), h("td", {}, who), h("td", { class: "soft" }, what)))))),
       party && h("section", { class: "panel" }, h("h3", {}, party.s.party.locked ? "Party (locked)" : "Party"),
@@ -203,17 +233,19 @@ function draw() {
   morph($("app"), next);
 }
 
-const say = (text, bad) => { said = [text, !!bad]; draw(); };
+let hush;
+const say = (text, bad) => { said = [text, !!bad]; clearTimeout(hush); hush = setTimeout(() => rolling || say(""), 20000); draw(); };
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function poll() {
   try {
     const got = await (await fetch("/api/state", { headers: { "X-Looni": "1" }, signal: AbortSignal.timeout(8000) })).json();
     const at = Date.now(), ids = new Set();
+    if (at - reached > 15000) born = at;
     found = got.found; seen = got.seen; lost = false; reached = at;
     for (const { id, age, text } of got.live) {
       ids.add(id);
-      try { const s = JSON.parse(text); if (s.accounts && s.did && s.day) units.set(id, { id, age, at, s }); } catch {}
+      try { const s = JSON.parse(text); const u = { id, age, at, s }; card(u); s.history.forEach(([a, b, c]) => a + b + c); if (s.party) s.party.mates.forEach(([a, b]) => b.trim()); units.set(id, u); } catch {}
     }
     for (const [id, u] of units) if (!ids.has(id) && Date.now() - u.at > 60000) units.delete(id);
     for (const [id, w] of waits) { const u = units.get(w.to); if (u && u.s.did.id === id) { waits.delete(id); w.done(u.s.did); } }
@@ -253,6 +285,7 @@ async function roll(ids) {
       say(`${name} is updated. Waiting until it's back in game${left ? " before the next one" : ""}`);
       const until = Date.now() + 360000;
       while (!(isLive(units.get(id)) && settled(units.get(id)))) {
+        if (units.has(id) && isStopped(units.get(id))) return say(`${name} was stopped.${rest}`, true);
         if (Date.now() > until) return say(`${name} is updated but isn't back in game after 6 minutes. Check its log.${rest}`, true);
         await nap(1000);
       }
@@ -265,16 +298,17 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-do]");
   if (!b || b.disabled) return;
   const { do: job, id, pkg } = b.dataset, u = units.get(id);
+  const full = u && title(u) + (u.s.index >= 0 && title(u) !== `MuMu ${u.s.index}` ? ` (MuMu ${u.s.index})` : "");
   if (job === "update" || job === "all-update") {
-    const ids = id ? [id] : lively().map((x) => x.id);
-    if (await sure(id ? `Update ${title(u)}?` : `Update ${plural(ids.length, "instance")}?`, `This restarts Roblox${ids.length > 1 ? ", one instance at a time" : ""}. Your executor may ask for its key again.`, "Update")) roll(ids);
+    const ids = id ? [id] : lively().filter((x) => !busy.has(x.id)).map((x) => x.id), news = ids.some((x) => units.get(x).s.news);
+    if (await sure(id ? `Update ${full}?` : news ? `Update ${plural(ids.length, "instance")}?` : "Check for a new version?", `${news ? "This restarts Roblox" : "If there is one, this installs it and restarts Roblox"}${ids.length > 1 ? ", one instance at a time" : ""}. Your executor may ask for its key again.`, news ? "Update" : "Check and update")) roll(ids);
   } else if (job.startsWith("all-")) {
-    const act = job.slice(4), ids = lively().filter((x) => act === "rejoin" ? !x.s.paused : x.s.paused === (act === "resume")).map((x) => x.id);
+    const act = job.slice(4), ids = lively().filter((x) => !busy.has(x.id)).filter((x) => act === "rejoin" ? !x.s.paused : x.s.paused === (act === "resume")).map((x) => x.id);
     if (act === "rejoin" && !(await sure(`Rejoin on ${plural(ids.length, "instance")}?`, "This restarts Roblox on all of them.", "Rejoin all"))) return;
     const got = await Promise.all(ids.map((x) => send(x, act))), bad = ids.filter((_, i) => !got[i].ok);
     say(bad.length ? `No answer from ${bad.map((x) => title(units.get(x))).join(", ")}.` : `${{ pause: "Paused", resume: "Resumed", rejoin: "Rejoining" }[act]} ${plural(ids.length, "instance")}.`, bad.length);
   } else {
-    if (job === "stop" && !(await sure(`Stop ${title(u)}?`, "It stops rejoining, and you can only start it again from Termux. To take a break, use Pause.", "Stop"))) return;
+    if (job === "stop" && !(await sure(`Stop ${full}?`, "It stops rejoining, and you can only start it again from Termux. To take a break, use Pause.", "Stop"))) return;
     const name = title(u), r = await send(id, job, pkg);
     say(r.ok ? `${name}: ${r.text}.` : `${name}: ${r.text}.`, !r.ok);
   }
@@ -292,18 +326,26 @@ $ProgressPreference = 'SilentlyContinue'
 $Host.UI.RawUI.WindowTitle = 'Looni Rejoiner Dashboard'
 $jobs = 'pause', 'resume', 'rejoin', 'restart', 'update', 'stop'
 
+function Get-Spots {
+    $spots = @([IO.Path]::Combine([Environment]::GetFolderPath('MyDocuments'), 'MuMuSharedFolder'))
+    $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    $apps = try { Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'MuMu*' -and $_.InstallLocation } } catch { }
+    foreach ($app in $apps) {
+        try {
+            foreach ($vm in Get-ChildItem ([IO.Path]::Combine($app.InstallLocation.Trim('"'), 'vms\*\*.nemu')) -ErrorAction SilentlyContinue) {
+                $found = [regex]::Match((Read-Text $vm.FullName), 'name="MuMuShared" hostPath="([^"]+)"')
+                if ($found.Success) { $spots += [Net.WebUtility]::HtmlDecode($found.Groups[1].Value) }
+            }
+        } catch { }
+    }
+    $spots | Select-Object -Unique
+}
+
 function Find-Shared {
     if ($env:LOONI_FOLDER) { return $env:LOONI_FOLDER }
-    $spots = @(Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'MuMuSharedFolder')
-    $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
-    foreach ($app in Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'MuMu*' -and $_.InstallLocation }) {
-        foreach ($vm in Get-ChildItem (Join-Path $app.InstallLocation 'vms\*\*.nemu') -ErrorAction SilentlyContinue) {
-            $found = [regex]::Match([IO.File]::ReadAllText($vm.FullName), 'name="MuMuShared" hostPath="([^"]+)"')
-            if ($found.Success) { $spots += [Net.WebUtility]::HtmlDecode($found.Groups[1].Value) }
-        }
-    }
-    $spots | Select-Object -Unique | ForEach-Object { Join-Path $_ 'Download\rejoiner' } | Where-Object { Test-Path -LiteralPath $_ } |
-        Sort-Object { (Get-ChildItem -LiteralPath $_ -Force -File | Measure-Object LastWriteTimeUtc -Maximum).Maximum } -Descending | Select-Object -First 1
+    if (-not $script:spots) { $script:spots = Get-Spots }
+    $script:spots | ForEach-Object { [IO.Path]::Combine($_, 'Download\rejoiner') } | Where-Object { [IO.Directory]::Exists($_) } |
+        Sort-Object { (Get-ChildItem -LiteralPath $_ -Force -File | Where-Object Name -ne '.web' | Measure-Object LastWriteTimeUtc -Maximum).Maximum } -Descending | Select-Object -First 1
 }
 
 function Read-Text($path) {
@@ -312,25 +354,27 @@ function Read-Text($path) {
 }
 
 function Get-State {
-    if (-not $script:shared -or -not (Test-Path -LiteralPath $script:shared)) { $script:shared = Find-Shared }
+    $now = [DateTime]::UtcNow
+    $due = ($now - $script:beat).TotalSeconds -gt 4
+    if (-not $script:shared -or ($due -and -not $script:any)) { $script:shared = Find-Shared }
     $live = @()
     $seen = @()
     if ($script:shared) {
-        $now = [DateTime]::UtcNow
-        if (($now - $script:beat).TotalSeconds -gt 4) {
-            [IO.File]::WriteAllText((Join-Path $script:shared '.web'), [string]$now.Ticks)
+        if ($due) {
+            try { [IO.File]::WriteAllText((Join-Path $script:shared '.web'), [string]$now.Ticks) } catch { }
             $script:beat = $now
         }
         foreach ($file in Get-ChildItem -LiteralPath $script:shared -Force -File) {
             try {
-                if ($file.Name -match '^\.web-([\w-]{1,20})$' -and $file.Length -lt 300KB) {
+                if ($file.Name -match '^\.web-([\w-]{1,20})$' -and $file.Length -lt 300KB -and $live.Count -lt 50) {
                     $live += @{ id = $Matches[1]; age = [Math]::Max(0, ($now - $file.LastWriteTimeUtc).TotalSeconds); text = Read-Text $file.FullName }
-                } elseif ($file.Name -match '^\w{1,20}$' -and $file.Length -lt 60) {
-                    $seen += "$($file.Name) $(Read-Text $file.FullName)"
+                } elseif ($file.Name -match '^\w{1,20}$' -and $file.Length -lt 60 -and $seen.Count -lt 200) {
+                    $seen += @{ age = [Math]::Max(0, ($now - $file.LastWriteTimeUtc).TotalSeconds); text = "$($file.Name) $(Read-Text $file.FullName)" }
                 }
             } catch { }
         }
     }
+    $script:any = $live.Count -gt 0
     ConvertTo-Json -Compress -InputObject @{ found = [bool]$script:shared; live = $live; seen = $seen }
 }
 
@@ -386,10 +430,11 @@ try {
     Write-Host "`n  Looni Rejoiner dashboard: $url" -ForegroundColor Cyan
     Write-Host "  Keep this window open. Closing it only closes the dashboard, rejoining keeps going.`n"
     while ($true) {
-        $wait = $script:listener.GetContextAsync()
-        while (-not $wait.Wait(500)) { }
-        $context = $wait.Result
+        $context = $null
         try {
+            $wait = $script:listener.GetContextAsync()
+            while (-not $wait.Wait(500)) { }
+            $context = $wait.Result
             $request = $context.Request
             $route = "$($request.HttpMethod) $($request.Url.AbsolutePath)"
             if ($route -eq 'GET /') {
@@ -406,7 +451,7 @@ try {
             }
         } catch {
             Write-Host "  $($_.Exception.Message)" -ForegroundColor DarkYellow
-            try { $context.Response.Abort() } catch { }
+            try { $context.Response.Abort() } catch { Start-Sleep -Milliseconds 200 }
         }
     }
 } catch {
