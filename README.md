@@ -19,7 +19,10 @@ It never asks for your Roblox cookie or password.
 - Live dashboard: CPU and RAM, one row per package with username, status and time since the last restart, plus the latest log lines
 - Pause from the dashboard to play by hand, then resume
 - Discord webhook: one status embed per device that is edited in place, with a screenshot, so several devices can share one channel. It shows CPU, RAM and uptime, then for each account the current session, total time with % in game, and rejoins for this run and in total (one short line each with more than 3 accounts). Totals are kept when the rejoiner restarts. It also shows when it is paused or was stopped from the dashboard
-- Updates itself from this repo (menu option 10), and the dashboard tells you when there's a new version
+- Daily summary on Discord: time in game, rejoins, longest session and why it rejoined
+- [Dashboard on your PC](#dashboard-on-your-pc): every MuMu instance on one page, with buttons to pause, rejoin, update and stop
+- Updates itself from this repo (menu option 10), also all instances on the PC at once, and the dashboard tells you when there's a new version
+- Copies your setup to a new instance with a short code
 - Keeps running after Termux is closed, and the dashboard opens by itself when you open Termux again
 
 ## Requirements
@@ -88,13 +91,40 @@ Option 7 shows your settings and lets you switch the **freeze check** on or off.
 
 **Start after reboot** is there too, off by default. It starts the rejoiner by itself when the device boots, in the mode you used last, without opening Termux. It needs KernelSU (MuMu on Android 15 with root turned on), Magisk or APatch. The emulator or cloud phone still has to start by itself.
 
-Option 7 also has the **scheduled restart** (every N hours in game, off by default) and **clear all settings**, which also stops the rejoiner and leaves the party.
+Option 7 also has the **scheduled restart** (every N hours in game, off by default), the **daily summary**, **copy setup** and **clear all settings**, which also stops the rejoiner and leaves the party.
+
+**Daily summary** posts one message per device after midnight (the device's own clock), with how much of the day each account was in game, the rejoins and why they happened. It's on by default and needs a webhook. Time spent paused doesn't count against you. If the rejoiner was off at midnight, it posts the next time it starts.
+
+**Copy setup** saves you from typing everything again on a new MuMu instance on the same PC. Install the rejoiner there first, then:
+
+1. On the instance that works, open option 7, pick **Copy setup** and press Enter. It shows a code
+2. On the new one, open the same thing and type the code
+
+It copies the server link, webhook, ping and settings, and asks for a new device name. It doesn't copy the party, so join that yourself. The copy is encrypted with the code and is deleted when you press Enter on the first instance.
 
 Settings are saved in `~/.rejoin.json` and apply from the next rejoin. The log is `~/rejoin.log`.
 
-Option 10 downloads the newest version from this repo. If the rejoiner is running, stop it on the dashboard and start it again (option 1 or 2) so it uses the new version. While it runs, it looks for a new version every 6 hours and shows a line on the dashboard when there is one. It never updates by itself.
+Option 10 downloads the newest version from this repo and checks that it works on your device before it replaces the old one. Then it offers to restart the rejoiner, and to update the other MuMu instances on the same PC. Restarting also restarts Roblox. While it runs, it looks for a new version every 6 hours and shows a line on the dashboard when there is one. It never updates by itself.
 
 `rejoin check` is the same as option 8. `rejoin test` runs the self-check.
+
+### Dashboard on your PC
+
+A page in your browser that shows every MuMu instance on this PC: who is in game and for how long, today's time in game and rejoins, CPU and RAM, the log, recent rejoins and your party. You can pause, rejoin, update or stop one instance or all of them.
+
+To get it, open **PowerShell** on your PC (not Termux) and paste this. It puts **Looni Dashboard** on your desktop:
+
+```powershell
+iwr -UseBasicParsing https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/dashboard.bat -OutFile "$([Environment]::GetFolderPath('Desktop'))\Looni Dashboard.bat"
+```
+
+Double-click it. A small window opens and the page opens at `http://localhost:4488`. Keep that window open while you use the page. Closing it only closes the dashboard, rejoining keeps going. Run the command again to update the dashboard itself.
+
+- **Update all** goes one instance at a time and waits until it's back in game before the next one. If one fails, it stops there
+- **Stop** can only be undone in Termux. For a break, use **Pause**
+- An instance that says **No answer** was just stopped or is on a version from before the dashboard. Update it once with option 10, then stop and start it
+
+It works on Windows with MuMu, through the folder MuMu shares with the PC. The page only opens on your own PC. While it's open, each instance writes its status and the last lines of its log to that folder about every 5 seconds, and removes them again after you close it. Your links, webhook and party code are never written there. Other apps in your instances can also use that folder, so in theory they could press the same buttons.
 
 ### Follow mode
 
@@ -168,7 +198,7 @@ The party server is built in and free to use, so there is nothing to set up. Whi
 
 ### How devices on one PC talk
 
-Devices tell each other through `Download/rejoiner`, which MuMu shares between all instances on the same PC. It only holds the group and each account's username, instance number, mode, last drop, whether it's in game and when it was last seen.
+Devices tell each other through `Download/rejoiner`, which MuMu shares between all instances on the same PC. It holds the group and each account's username, instance number, mode, last drop, whether it's in game and when it was last seen. While the [PC dashboard](#dashboard-on-your-pc) is open it also holds what that page shows, and during **Copy setup** the encrypted copy.
 
 ## License
 
