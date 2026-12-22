@@ -1,6 +1,27 @@
 # Looni Rejoiner
 
-Roblox auto-rejoiner for rooted Android emulators and cloud phones. It runs inside Termux.
+Roblox auto-rejoiner for rooted Android emulators and cloud phones, with parties that keep you and your friends in the same server. It runs inside Termux.
+
+## Parties: rejoin together with your friends
+
+Most rejoiners only look after the accounts on one PC. If your friend disconnects, yours have no idea, and you can end up in different servers.
+
+A party connects your rejoiner to your friends' rejoiners on other PCs. When someone drops, the others rejoin too, and with one shared server link you all end up back together.
+
+- **One short code:** make a party, send the code (like `K7M2-QX4P`) to your friends, and they type it in. No account, nothing to host, no cost
+- **Everyone follows in seconds:** the others hear about a drop within a few seconds. You choose whether everyone follows one main account or anyone who drops
+- **One server for everybody:** the leader sets one private server link and all accounts join it. Change it, and everyone in game moves to the new server
+- **See who's in:** the dashboard lists everyone's accounts by name, who is in game, who is offline and when they last dropped
+- **The leader is in charge:** lock the party, kick people, or make someone else leader
+- **Fewer false alarms:** if a friend's PC goes silent, the rejoiner checks twice before it moves anyone
+- **Private:** the party only gets your name, your Roblox usernames, whether they're in game and when they last dropped. Never your password, cookie or your own server link
+
+To start: everyone installs the rejoiner, one person opens option 3 and picks **Make a Party**, and the others pick **Join a Party**. Then everyone starts follow mode (option 2). The first one picks who is in the group, the rest use the same group. [More about parties](#parties)
+
+Playing alone? Everything below works without a party, and follow mode also works between your own accounts.
+
+## Before you start
+
 Tested on MuMu Player. Cloud phone support is new and hasn't been tested on a real one yet, so run option 8 (Check Setup) there first.
 It watches the Roblox app's own log on the device and rejoins your private server when something goes wrong.
 It never asks for your Roblox cookie or password.
@@ -10,7 +31,7 @@ It never asks for your Roblox cookie or password.
 - Rejoins when Roblox crashes or closes, you get kicked or disconnected, you land back on the home menu, loading gets stuck, the app stops responding, or the screen freezes
 - Rejoins if you land in a different place than your link
 - Follow mode: pick a group of accounts. When the main account drops, the rest rejoin too, or everyone rejoins when any of them drops
-- Parties: follow accounts on other PCs, like your friends', with a short code. Join one to farm together, leave when you're done. The leader can lock it, kick people, and send everyone to the same private server
+- [Parties](#parties): follow mode with your friends on other PCs, with one short code
 - Restarts Roblox before it runs out of memory, and on a schedule if you want (every N hours in game)
 - Stops and pings you on Discord if you get banned
 - Waits for the internet to come back before rejoining
