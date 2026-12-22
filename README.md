@@ -1,6 +1,31 @@
-# Roblox Rejoiner
+# Looni Rejoiner
 
-Auto-rejoiner for rooted Android emulators and cloud phones. Runs inside Termux.
+Roblox auto-rejoiner for rooted Android emulators and cloud phones. It runs inside Termux.
+Tested on MuMu Player. Cloud phone support is new and hasn't been tested on a real one yet, so run option 8 (Check Setup) there first.
+It watches the Roblox app's own log on the device and rejoins your private server when something goes wrong.
+It never asks for your Roblox cookie or password.
+
+## What it does
+
+- Rejoins when Roblox crashes or closes, you get kicked or disconnected, you land back on the home menu, loading gets stuck, the app stops responding, or the screen freezes
+- Rejoins if you land in a different place than your link
+- Follow mode: pick a group of accounts. When the main account drops, the rest rejoin too, or everyone rejoins when any of them drops
+- Parties: follow accounts on other PCs, like your friends', with a short code. Join one to farm together, leave when you're done
+- Restarts Roblox before it runs out of memory, and on a schedule if you want (every N hours in game)
+- Stops and pings you on Discord if you get banned
+- Waits for the internet to come back before rejoining
+- Slows down when an account keeps failing (15 seconds up to 10 minutes between tries) and pings you after 3 fails in a row, at most once every 3 hours per account. A fail is a join that didn't load or lasted under 2 minutes
+- Watches every installed Roblox app on the device, also renamed clones, each with its own link if you want
+- Live dashboard: CPU and RAM, one row per package with username, status and time since the last restart, plus the latest log lines
+- Pause from the dashboard to play by hand, then resume
+- Discord webhook: one status embed per device that is edited in place, with a screenshot, so several devices can share one channel. It shows CPU, RAM and uptime, then for each account the current session, total time with % in game, and rejoins for this run and in total (one short line each with more than 3 accounts). Totals are kept when the rejoiner restarts. It also shows when it is paused or was stopped from the dashboard
+- Updates itself from this repo (menu option 10)
+- Keeps running after Termux is closed, and the dashboard opens by itself when you open Termux again
+
+## Requirements
+
+- An emulator or cloud phone with root for Termux (see [Root](#root)). Without root, Android doesn't let one app watch or restart another
+- [Termux](https://github.com/termux/termux-app/releases), which needs Android 7 or newer. Download the file ending in `universal.apk` and install it on the device
 
 ## Install
 
@@ -8,9 +33,120 @@ In Termux:
 
 ```sh
 pkg upgrade -y && pkg install -y python android-tools
-curl -fL -o $PREFIX/bin/rejoin https://raw.githubusercontent.com/looni-1/mumu-rejoiner-dist/main/rejoin.py
-curl -fL -o $PREFIX/bin/rootsh https://raw.githubusercontent.com/looni-1/mumu-rejoiner-dist/main/rootsh
+curl -fL -o $PREFIX/bin/rejoin https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/rejoin.py
+curl -fL -o $PREFIX/bin/rootsh https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/rootsh
 chmod +x $PREFIX/bin/rejoin $PREFIX/bin/rootsh
 ```
 
-Run `rejoin` and open option 8 (**Check Setup**) to see what works on the device. Option 10 updates to the newest version.
+Then set up [root](#root), and run `rejoin` to start.
+
+If you installed it on or before December 22, 2026 and option 10 says `Update failed`, run these commands again once. Your settings are kept.
+
+## Root
+
+The rejoiner needs root to read Roblox's log and restart it.
+
+### MuMu Player
+
+Set this up once on each instance:
+
+1. In MuMu, open **Settings** (top right), go to the **Device** tab, turn on **Root** and restart the instance.
+2. MuMu's root on Android 15 is **KernelSU**, and MuMu installs the KernelSU app for you when root is turned on. KernelSU only gives root to the apps you allow, and it never shows an "allow" popup, so Termux can't use `su` until you allow it. Open the **KernelSU** app, go to the **Superuser** tab, tap **Termux** and turn on **Superuser**. This is saved and survives restarts.
+3. In Termux, run `su -c id`. It should print `uid=0(root)`.
+
+On an Android 12 instance there is no KernelSU app. If Android asks whether Termux may use root, allow it.
+
+**If `su` doesn't work:** the rejoiner falls back to `rootsh`, which gets root through the emulator's own ADB. Turn on **ADB debug: Enable local connection** (Device Settings > Developer options), then run `rootsh id`. The first run may show an "Allow USB debugging?" prompt in Android. Tick "Always allow" and tap Allow. It should print `uid=0(root)`.
+
+### Cloud phones
+
+1. Turn on root in the cloud phone's own settings or toolbox. Many have a switch for it, some only on certain plans. If you can choose apps, allow **Termux**
+2. Install the rejoiner, run `rejoin` and open option 8 (**Check Setup**). It shows what works on that device: root, Roblox and its log, screenshots, the autoexecute folder and more
+3. If **Roblox log** fails while you're in a game, rejoining can't work on that phone. If **Screenshots** fails, turn off the freeze check in Settings
+
+Cloud phones don't share a folder, so use a [party](#parties) for follow mode between them.
+
+With several Roblox apps on one device, keep them all visible (floating or split windows). A covered Roblox gets disconnected.
+
+## Use
+
+```sh
+rejoin
+```
+
+1. Option 1: start. The first time, it asks for your private server or share link. The dashboard opens
+2. Option 5 changes the link. With more than one Roblox app you can pick one account or all
+3. Option 6 (optional): set a Discord webhook, device name, minutes between updates and your Discord user ID for pings (bans and repeated fails). Press Enter to keep what's already set. Type `off` to turn it off
+
+On the dashboard, press **1** to stop, **2** to pause or resume, **3** for the menu (rejoining keeps going), **4** to change mode, or **5** to show the party code (no Enter needed). While it runs, menu option 4 opens the dashboard again. Resuming rejoins your server.
+
+Roblox disconnects when another app covers it for too long (about 25 seconds in testing), so while it runs the rejoiner brings Roblox back to the front after about 15 seconds in Termux. Pause first if you need longer.
+
+If you close Termux while it runs, the dashboard opens by itself the next time you open Termux. When it isn't running you get the normal prompt. This is set up the first time you start it. To turn it off, delete `$PREFIX/etc/profile.d/rejoin.sh` (starting adds it again).
+
+Option 7 shows your settings and lets you switch the **freeze check** on or off. It takes a screenshot every 30 seconds and compares it to the last one. If nothing on screen changed for 3 minutes, it restarts Roblox. Turn it off if your script shows a still or blank screen. The switch works right away.
+
+**Start after reboot** is there too, off by default. It starts the rejoiner by itself when the device boots, in the mode you used last, without opening Termux. It needs KernelSU (MuMu on Android 15 with root turned on), Magisk or APatch. The emulator or cloud phone still has to start by itself.
+
+Option 7 also has the **scheduled restart** (every N hours in game, off by default) and **clear all settings**, which also stops the rejoiner and leaves the party.
+
+Settings are saved in `~/.rejoin.json` and apply from the next rejoin. The log is `~/rejoin.log`.
+
+Option 10 downloads the newest version from this repo. If the rejoiner is running, stop it on the dashboard and start it again (option 1 or 2) so it uses the new version.
+
+`rejoin check` is the same as option 8. `rejoin test` runs the self-check.
+
+### Follow mode
+
+Option 2 starts the rejoiner in follow mode and opens the same dashboard. The first time, you set up a group:
+
+1. **Who is in the group:** pick accounts from a numbered list, or press Enter for everyone. They can be in the same MuMu instance or in different ones
+2. **Who triggers a rejoin:** only the main account, or anyone in the group
+
+When a trigger account drops, the rest of the group rejoins too. Accounts outside the group are left alone.
+
+The group is shared by all MuMu instances on the same PC, so you set it up once. On the other instances, start with option 2 and pick "Follow with this group". An instance started with option 1 never rejoins because of the others, but its accounts can still trigger the group.
+
+Every account rejoins with its own link, so give them the same link if they should end up in the same server.
+
+A drop is anything that makes the rejoiner restart an account that was in game, including scheduled restarts. Pauses, bans, failed joins and rejoins caused by following don't count, and neither does an account that has failed 3 times in a row, so accounts can't keep restarting each other.
+
+In follow mode the rejoiner adds a small script, `zz-rejoiner.luau`, to every executor autoexecute folder it finds each time Roblox starts. It writes down who is in your server, so follow mode also notices an account that is in game but not in your server: if an account your group follows was there and has been missing for 45 seconds, the group rejoins. Without an executor, follow mode still works for drops. Starting with option 1 removes the script the next time Roblox starts.
+
+The dashboard shows whether the main account is being seen, like `Following Name (MuMu 0, seen 12s ago)`. If it says `not running` or `never seen`, a drop on that account won't be noticed.
+
+### Parties
+
+A party lets devices on different PCs follow each other. On one PC you don't need it. Open option 3:
+
+- **Make a party** gives you a code like `K7M2-QX4P`. Send it to your friends
+- **Join a party** by typing the code, or paste it into Termux
+- **Lock it** once everyone is in, and nobody else can join, even with the code. Only the device that made the party can lock or unlock it, so if it leaves or switches, the party stays locked
+- **Leave it** or type another code to switch. You can be in one party at a time
+
+If you clone an instance, clone it first and then join on each one. A copy of a device that is already in a party shares its key, so the two keep pushing each other off the live connection
+
+Then start follow mode (option 2). Accounts in the party show up in the list, and the group is shared by the whole party. Press **5** on the dashboard to see the code again.
+
+A party ends by itself after 24 hours with nobody running in it, and its code stops working. Your device stays in the party through restarts until you leave.
+
+Anyone in the party can see its usernames and change its group, so only share the code with people you trust. Each device gets its own key when it joins, so nobody can fake a disconnect for an account that is running on another device.
+
+Each device keeps a live connection to the party server, so the others hear about a join or drop within a few seconds. If a device in the group goes silent, the rejoiner checks twice before it follows:
+
+- With the script that follow mode adds, it follows if the account is also gone from your server for 10 seconds. If the account is still there, nothing happens
+- Without the script, it waits 45 seconds for the device to come back, then follows once. A device that lost power is noticed after about 90 seconds
+
+If there's no live connection, the dashboard doesn't show `live` and the rejoiner asks the party server every 2 minutes instead, or every minute without the script.
+
+If the server can't be reached, rejoining and following on your own PC keep working. The party code only stays in Termux's own storage, where other apps can't read it. A party holds up to 50 accounts and 50 devices. Each internet connection can make or join about 10 parties a minute, and each device can update about 10 times a minute.
+
+The party server is built in and free to use, so there is nothing to set up. While you're in a party, it gets the usernames on your device, whether they're in game and when they last dropped. Never your password, cookie or server link. If you're not in a party, nothing is sent.
+
+### How devices on one PC talk
+
+Devices tell each other through `Download/rejoiner`, which MuMu shares between all instances on the same PC. It only holds the group and each account's username, instance number, mode, last drop, whether it's in game and when it was last seen.
+
+## License
+
+Free for your own personal use. You may not copy, repost, sell, change or decode it. See [LICENSE](LICENSE).
