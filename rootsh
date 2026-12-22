@@ -1,0 +1,8 @@
+#!/data/data/com.termux/files/usr/bin/bash
+D=127.0.0.1:5555
+adb start-server >/dev/null 2>&1
+adb connect $D >/dev/null 2>&1
+if [ "$(adb -s $D shell id -u 2>/dev/null)" != 0 ]; then
+  adb -s $D root >/dev/null 2>&1; sleep 2; adb connect $D >/dev/null 2>&1
+fi
+exec adb -s $D shell "$@"
