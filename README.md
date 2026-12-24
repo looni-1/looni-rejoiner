@@ -90,6 +90,8 @@ iwr -UseBasicParsing https://raw.githubusercontent.com/looni-1/looni-rejoiner/ma
 
 Then open **Looni Dashboard** on your desktop and keep its window open. To update it, close it and run the command again.
 
+Names are hidden, so you can share your screen. Click one to show it.
+
 **Stop** can only be undone in Termux, so use **Pause** for a break.
 
 It works through the folder MuMu shares with your PC, which other apps in your instances can also use.

@@ -32,6 +32,9 @@ button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); 
 button:disabled { opacity: .45; cursor: default; }
 button.main { background: var(--accent); border-color: var(--accent); color: #0b1416; font-weight: 600; }
 button.main:hover { background: #7dd6e2; }
+button.spoiler { display: inline-block; max-width: 100%; padding: 0 6px; border: 0; border-radius: 4px; font: inherit; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: transparent; background: #3a4149; user-select: none; }
+button.spoiler:hover { background: #4a525b; }
+button.spoiler.on { color: inherit; background: #262b31; user-select: text; }
 button.danger:hover { background: #4a2022; border-color: #6b2b2d; }
 #say { min-height: 38px; margin: -16px 0 8px; padding: 8px 0; color: var(--soft); position: sticky; top: 0; z-index: 1; background: var(--ground); }
 #say.bad { color: #ff8f8f; }
@@ -81,6 +84,8 @@ dialog .row { justify-content: end; }
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 const units = new Map(), busy = new Map(), waits = new Map();
+const shown = new Set(), names = new Map(), displays = new Map();
+let pattern = null;
 let seen = [], found = true, said = ["", false], reached = 0, born = Date.now(), lost = false, rolling = false;
 
 function h(tag, props, ...kids) {
@@ -119,10 +124,40 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const nowOf = (u) => u.s.updated + u.age + (Date.now() - u.at) / 1000;
 const isStopped = (u) => u.s.did.text === "Stopped";
 const isLive = (u) => u && !isStopped(u) && u.age + (Date.now() - u.at) / 1000 < 20;
-const title = (u) => (u.s.device && u.s.device !== "Roblox" ? u.s.device : u.s.index >= 0 ? `MuMu ${u.s.index}` : u.id);
+const title = (u) => (u.s.device && u.s.device !== "Roblox" ? u.s.device : u.s.index >= 0 ? `MuMu ${u.s.index}` : "This device");
 const list = () => [...units.values()].sort((a, b) => a.s.index - b.s.index || (a.id < b.id ? -1 : 1));
 const lively = () => list().filter(isLive);
 const settled = (u) => u.s.paused || u.s.accounts.every((a) => a.status === "In Game" || a.status === "Banned");
+
+const keyOf = (name) => name.replace(/^.* \((\w+)\)$/, "$1").toLowerCase();
+
+function learn() {
+  names.clear(); displays.clear();
+  const add = (name) => { if (name && name !== "?") names.set(name.toLowerCase(), keyOf(name)).set(keyOf(name), keyOf(name)); };
+  for (const { text } of seen) add((/^(\w{1,20}) \d+ \d+ -?\d+ [01]/.exec(text) || [])[1]);
+  for (const u of units.values()) {
+    for (const a of u.s.accounts) { add(a.name); if (a.display) displays.set(keyOf(a.name), a.display); }
+    for (const [, who, what] of u.s.history) { add(who); add((/^Followed (.+?)(?: · .*)?$/.exec(what) || [])[1]); }
+    if (u.s.party) for (const [, name] of u.s.party.mates) add(name);
+    add((/^Following (.*?) - /.exec(u.s.mode) || /^(.*) is the main account, /.exec(u.s.mode) || [])[1]);
+  }
+  const all = [...names.keys()].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  pattern = all.length ? new RegExp(`(?<!\\w)(${all.join("|")})(?!\\w)`, "gi") : null;
+}
+
+function spoiler(name, text = name) {
+  const key = keyOf(name), on = shown.has(key);
+  return h("button", { type: "button", class: on ? "spoiler on" : "spoiler", "data-spoil": key, "aria-pressed": String(on), title: on ? `${text} (click to hide)` : "Click to show" }, on ? text : "Hidden name");
+}
+
+function person(name) {
+  if (name === "?") return "Not logged in";
+  const display = displays.get(keyOf(name));
+  return spoiler(name, display && display !== name ? `${display} (@${name})` : name);
+}
+
+const people = (all) => all.flatMap((name, i) => (i ? [", ", person(name)] : [person(name)]));
+const veil = (text) => (pattern ? text.split(pattern).map((part, i) => (i % 2 ? spoiler(part) : part)) : [text]);
 
 const LOOK = { "In Game": "good", Banned: "bad", "No Internet": "bad", Stopped: "off", "Not running": "off", "No answer": "off" };
 function mark(status) {
@@ -154,22 +189,22 @@ function account(u, a, many) {
     a.fails > 1 && !inGame ? `${a.fails} failed tries in a row` : null,
   ].filter(Boolean).join(" · ");
   return h("div", { class: "acc", "data-key": a.pkg },
-    h("div", { class: "name" }, a.name === "?" ? "Not logged in" : a.name),
+    h("div", { class: "name" }, person(a.name)),
     many ? mark(a.status) : h("span", {}),
     h("div", { class: inGame ? "big" : "big text" }, inGame ? [clock(now - a.game_since), " ", h("small", {}, "in game")] : doing(a, now)),
     h("div", { class: "facts" }, facts || "Nothing counted yet today"),
-    many && h("div", { class: "row", style: "grid-column:1/-1;margin-top:8px" }, btn("Rejoin", "rejoin", u, { "data-pkg": a.pkg, "aria-label": `Rejoin ${a.name}`, disabled: busy.has(u.id) || u.s.paused || a.status === "Banned" })));
+    many && h("div", { class: "row", style: "grid-column:1/-1;margin-top:8px" }, btn("Rejoin", "rejoin", u, { "data-pkg": a.pkg, "aria-label": "Rejoin this account", disabled: busy.has(u.id) || u.s.paused || a.status === "Banned" })));
 }
 
 function card(u) {
   const many = u.s.accounts.length > 1, off = busy.has(u.id), name = title(u), tag = u.s.index >= 0 ? `MuMu ${u.s.index}` : "";
-  const who = u.s.accounts.map((a) => a.name).join(", ");
+  const who = people(u.s.accounts.map((a) => a.name));
   if (!isLive(u) && off) return idle(name, busy.get(u.id), "This can take a minute or two.", who, u.id);
   if (!isLive(u) && !isStopped(u) && u.s.accounts.every((a) => a.status === "Banned")) return idle(name, "Banned", "Every account here is banned from the experience, so the rejoiner stopped.", who, u.id);
   if (!isLive(u)) return idle(name, isStopped(u) ? "Stopped" : "Not running", "Start it again in Termux with option 1 or 2.", who, u.id);
   const worst = ["Banned", "No Internet", "Rejoining", "Joining", "Starting", "Paused"].find((x) => u.s.accounts.some((a) => a.status === x)) || "In Game";
   return h("section", { class: worst === "In Game" || worst === "Paused" ? "card" : "card odd", "aria-label": name, "data-key": u.id },
-    h("header", {}, h("div", { style: "min-width:0" }, h("h2", { title: name }, name), h("div", { class: "soft" }, [tag !== name && tag, mode(u)].filter(Boolean).join(" · "))), mark(worst)),
+    h("header", {}, h("div", { style: "min-width:0" }, h("h2", { title: name }, name), h("div", { class: "soft" }, veil([tag !== name && tag, mode(u)].filter(Boolean).join(" · ")))), mark(worst)),
     u.s.accounts.map((a) => account(u, a, many)),
     h("div", { class: "end" },
       h("div", { class: "meta" }, `CPU ${Math.round(u.s.cpu)}% · RAM ${Math.round(u.s.ram)}% · running for ${span(nowOf(u) - u.s.up)}`),
@@ -179,7 +214,7 @@ function card(u) {
         u.s.news && btn(u.s.news === "restart" ? "Restart to finish update" : "Update", "update", u, { disabled: off || rolling }),
         btn("Stop", "stop", u, { disabled: off, class: "danger" }),
         off && h("span", { class: "soft" }, busy.get(u.id))),
-      h("details", {}, h("summary", {}, "Log"), h("pre", { tabindex: "0" }, u.s.log.join("\n") || "Empty"))));
+      h("details", {}, h("summary", {}, "Log"), h("pre", { tabindex: "0" }, u.s.log.length ? veil(u.s.log.join("\n")) : "Empty"))));
 }
 
 function idle(name, status, text, who, key) {
@@ -193,15 +228,16 @@ function silent() {
   for (const { age, text } of seen) {
     const m = /^(\w{1,20}) \d+ \d+ (-?\d+) [01]/.exec(text);
     if (!m || units.has(m[2]) || (m[2] < 0 && units.has(m[1])) || age > 604800) continue;
-    const key = m[2] < 0 ? m[1] : `MuMu ${m[2]}`, g = groups.get(key) || { names: [], age, id: m[2] < 0 ? m[1] : m[2] };
+    const key = m[2] < 0 ? m[1] : `MuMu ${m[2]}`, g = groups.get(key) || { title: m[2] < 0 ? "Another device" : key, names: [], age, id: m[2] < 0 ? m[1] : m[2] };
     g.names.push(m[1]); g.age = Math.min(g.age, age); groups.set(key, g);
   }
-  return [...groups].sort().map(([key, g]) => g.age < 120
-    ? idle(key, "No answer", "It was just stopped, or it's on an older version. If it's running, use option 10 (Update) there, then stop it and start it again.", g.names.join(", "), g.id)
-    : idle(key, "Not running", `Last seen ${span(g.age)} ago. Start it in Termux with option 1 or 2.`, g.names.join(", "), g.id));
+  return [...groups].sort().map(([, g]) => g.age < 120
+    ? idle(g.title, "No answer", "It was just stopped, or it's on an older version. If it's running, use option 10 (Update) there, then stop it and start it again.", people(g.names), g.id)
+    : idle(g.title, "Not running", `Last seen ${span(g.age)} ago. Start it in Termux with option 1 or 2.`, people(g.names), g.id));
 }
 
 function draw() {
+  learn();
   const all = list(), live = lively(), accs = live.flatMap((u) => u.s.accounts), inGame = accs.filter((a) => a.status === "In Game").length;
   const early = Date.now() - born < 12000, quiet = early ? [] : silent(), anyNews = live.some((u) => u.s.news);
   const head = lost ? "Dashboard is closed" : accs.length ? `${inGame} of ${accs.length} in game` : early ? "Looking for your instances" : quiet.length ? "No instance is answering" : "Nothing running";
@@ -226,9 +262,9 @@ function draw() {
           h("p", {}, early ? "Running instances show up within a few seconds." : found ? "Start the rejoiner in MuMu (option 1 or 2) and it shows up here." : "Start the rejoiner once in MuMu, then come back here.")),
     !lost && (past.length > 0 || party) && h("div", { class: "lower" },
       past.length > 0 && h("section", { class: "panel" }, h("h3", {}, "Recent rejoins"),
-        h("table", {}, h("tbody", {}, past.map(([at, who, what]) => h("tr", {}, h("td", { class: "when" }, when(at)), h("td", {}, who), h("td", { class: "soft" }, what)))))),
+        h("table", {}, h("tbody", {}, past.map(([at, who, what]) => h("tr", {}, h("td", { class: "when" }, when(at)), h("td", {}, person(who)), h("td", { class: "soft" }, veil(what))))))),
       party && h("section", { class: "panel" }, h("h3", {}, party.s.party.locked ? "Party (locked)" : "Party"),
-        mates.length ? h("table", {}, h("tbody", {}, mates.map(([rank, name, text]) => h("tr", {}, h("td", {}, name), h("td", {}, h("span", { class: "mark", style: "white-space:normal" }, mark(["Not running", "Rejoining", "In Game"][rank]).firstChild, text))))))
+        mates.length ? h("table", {}, h("tbody", {}, mates.map(([rank, name, text]) => h("tr", {}, h("td", {}, spoiler(name)), h("td", {}, h("span", { class: "mark", style: "white-space:normal" }, mark(["Not running", "Rejoining", "In Game"][rank]).firstChild, text))))))
           : h("p", {}, "Nobody else is in it right now."))));
   morph($("app"), next);
 }
@@ -295,6 +331,8 @@ async function roll(ids) {
 }
 
 document.addEventListener("click", async (e) => {
+  const hidden = e.target.closest("button[data-spoil]");
+  if (hidden) { const key = hidden.dataset.spoil; shown.delete(key) || shown.add(key); return draw(); }
   const b = e.target.closest("button[data-do]");
   if (!b || b.disabled) return;
   const { do: job, id, pkg } = b.dataset, u = units.get(id);
