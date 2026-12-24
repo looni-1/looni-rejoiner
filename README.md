@@ -61,29 +61,29 @@ Run `rejoin`, pick option **1** and paste your private server link. That's it: i
 
 ## Parties
 
-**Leader:** pick option 2, then **Make a Party**, and send the code to your friends. It's copied for you, and **Copy Party Code** copies it again. When everyone is in, pick **Start Rejoin**, then a follow mode. It starts the whole party at once.
+**Leader:** pick option 2, then **Make a Party**, and send the code to your friends. It's copied for you, and **Copy Party Code** copies it again. When everyone is in, pick **Start Rejoin**. It starts the whole party at once, in your server.
 
-**Friends:** pick option 2, then **Join a Party**, and type the code. That's it: it waits in the background, even with Termux closed. When the leader starts, your accounts join their server.
+**Friends:** pick option 2, then **Join a Party**, and type the code. That's it: it waits in the background, even with Termux closed. When the leader starts, your accounts join their server. Joining a party clears your own saved server link.
 
 Everyone shows up on the party screen as soon as they enter the code, even before they're in game. 👑 is the Party Leader.
 
-The leader picks the follow mode:
+The leader can change who rejoins with **Change Follow Mode**:
 
+- **All Together** (default): when anyone disconnects, everyone rejoins
 - **Follow the Leader:** when the leader disconnects, everyone rejoins. When someone else disconnects, only they rejoin
-- **All Together:** when anyone disconnects, everyone rejoins
 
 The leader can also lock the party, kick people, change the server link and pick a new leader. To keep your own link, pick **Use My Own Link**.
 
 - With a public game link, Roblox can put people in different servers. Use a private server link to be in the same one
 - Only share the code with people you trust. Members can see the names, usernames and party link
-- The party server gets your nickname, Roblox usernames, whether you're in game and when you last dropped. It also gets the leader's server link if they agree to share it. Without a party, nothing is sent
-- The party ends for everyone when the leader leaves. To keep it going, use **Make Someone Else Leader** first
+- The party server gets your nickname, Roblox usernames, whether you're in game and when you last dropped. It also gets the leader's server link, which everyone in the party can see. Without a party, nothing is sent
+- When the leader leaves, the party ends and rejoining stops for everyone in it. To keep it going, use **Make Someone Else Leader** first
 - A party also ends after 24 hours with nobody in it. It holds up to 50 accounts
 - If you clone an instance, clone it first, then join the party on each one
 
 ## Follow mode (local)
 
-Like a party, but only for your own accounts on this PC. Start each MuMu instance with option 3 and pick a mode: **Follow the Main** (when your main account disconnects, everyone rejoins) or **All Together** (when anyone disconnects, everyone rejoins). Give them the same link to end up in the same server.
+Like a party, but only for your own accounts on this PC. Start each MuMu instance with option 3 and pick a mode: **All Together** (when anyone disconnects, everyone rejoins) or **Follow the Main** (when your main account disconnects, everyone rejoins). Give them the same link to end up in the same server.
 
 Parties and follow mode add a small script, `zz-rejoiner.luau`, to your executor's autoexecute folder. It checks who is in your server. Without an executor, they still work for disconnects.
 
