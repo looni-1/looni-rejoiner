@@ -23,10 +23,9 @@ It never asks for your Roblox password or cookie.
 **2. Paste this in Termux**
 
 ```sh
-pkg upgrade -y && pkg install -y python android-tools
+pkg upgrade -y && pkg install -y python
 curl -fL -o $PREFIX/bin/rejoin https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/rejoin.py
-curl -fL -o $PREFIX/bin/rootsh https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/rootsh
-chmod +x $PREFIX/bin/rejoin $PREFIX/bin/rootsh
+chmod +x $PREFIX/bin/rejoin
 ```
 
 **3. Check that it works**
@@ -97,13 +96,29 @@ It works through the folder MuMu shares with your PC, which other apps in your i
 
 ## Problems
 
-- **No root:** run `su -c id` in Termux. It should print `uid=0(root)`. If not, check that Termux has root access. Still nothing on MuMu: turn on **ADB debug: Enable local connection** in MuMu's Device Settings > Developer options, run `rootsh id` and tap Allow
+- **No root:** run `su -c id` in Termux. It should print `uid=0(root)`. If not, check that Termux has root access. Still nothing on an emulator: use the [root backup](#root-backup)
 - **Roblox log fails while you're in a game:** rejoining can't work on that device
 - **Screenshots fail, or your script shows a still screen:** turn off the freeze check in Settings
 - **Start after reboot isn't available:** your device's root doesn't support it
 - **Update failed:** run the install commands again. Your settings are kept
 - **PC dashboard says No answer:** update that instance with option 10, then stop and start it
 - **Stop Termux from opening the dashboard:** delete `$PREFIX/etc/profile.d/rejoin.sh`. Starting the rejoiner adds it again
+
+### Root backup
+
+Only for emulators where Termux can't get root the normal way. It gets root through ADB instead.
+
+1. Turn on ADB. In MuMu: **Device Settings > Developer options > ADB debug: Enable local connection**
+2. Paste this in Termux and tap **Allow** if Android asks:
+
+```sh
+pkg install -y android-tools
+curl -fL -o $PREFIX/bin/rootsh https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/rootsh
+chmod +x $PREFIX/bin/rootsh
+rootsh id
+```
+
+It should print `uid=0(root)`. Then run `rejoin` again. It uses the backup by itself.
 
 ## License
 
