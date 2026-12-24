@@ -247,7 +247,7 @@ function card(u) {
   const who = people(u.s.accounts.map((a) => a.name));
   if (!isLive(u) && off) return idle(name, busy.get(u.id), "This can take a minute or two.", who, u.id);
   if (!isLive(u) && !isStopped(u) && u.s.accounts.every((a) => a.status === "Banned")) return idle(name, "Banned", "Every account here is banned from the experience, so the rejoiner stopped.", who, u.id);
-  if (!isLive(u)) return idle(name, isStopped(u) ? "Stopped" : "Not running", `${u.s.index >= 0 ? "Press Start, or start it" : "Start it"} in Termux with option 1 or 2.`, who, u.id, u.s.index >= 0);
+  if (!isLive(u)) return idle(name, isStopped(u) ? "Stopped" : "Not running", `${u.s.index >= 0 ? "Press Start, or start it" : "Start it"} in Termux.`, who, u.id, u.s.index >= 0);
   const worst = ["Banned", "No Internet", "Rejoining", "Joining", "Starting", "Paused"].find((x) => u.s.accounts.some((a) => a.status === x)) || "In Game";
   return h("section", { class: worst === "In Game" || worst === "Paused" ? "card" : "card odd", "aria-label": name, "data-key": u.id },
     h("header", {}, h("div", { style: "min-width:0" }, h("h2", { title: name }, name), h("div", { class: "soft" }, veil([tag !== name && tag, mode(u)].filter(Boolean).join(" · ")))), mark(worst)),
@@ -284,7 +284,7 @@ function silent() {
   }
   return [...groups].sort().map(([, g]) => g.age < 120
     ? busy.has(g.id) ? idle(g.title, busy.get(g.id), "This can take a minute or two.", people(g.names), g.id) : idle(g.title, "No answer", "It was just stopped, or it's on an older version. If it's running, use option 10 (Update) there, then stop it and start it again.", people(g.names), g.id)
-    : idle(g.title, busy.get(g.id) || "Not running", `Last seen ${span(g.age)} ago. ${/^\d+$/.test(g.id) ? "Open it in MuMu and press Start" : "Start it in Termux with option 1 or 2"}.`, people(g.names), g.id, /^\d+$/.test(g.id) && !busy.has(g.id)));
+    : idle(g.title, busy.get(g.id) || "Not running", `Last seen ${span(g.age)} ago. ${/^\d+$/.test(g.id) ? "Open it in MuMu and press Start" : "Start it in Termux"}.`, people(g.names), g.id, /^\d+$/.test(g.id) && !busy.has(g.id)));
 }
 
 function draw() {
@@ -312,12 +312,12 @@ function draw() {
     lost ? null : all.length || quiet.length
       ? h("div", { class: "cards" }, all.map(card), quiet)
       : h("div", { class: "empty" }, early ? h("h2", {}, "One moment") : h("h2", {}, found ? "No instances yet" : "Can't find MuMu's shared folder"),
-          h("p", {}, early ? "Running instances show up within a few seconds." : found ? "Start the rejoiner in MuMu (option 1 or 2) and it shows up here." : "Start the rejoiner once in MuMu, then come back here.")),
+          h("p", {}, early ? "Running instances show up within a few seconds." : found ? "Start the rejoiner in MuMu and it shows up here." : "Start the rejoiner once in MuMu, then come back here.")),
     !lost && (past.length > 0 || party) && h("div", { class: "lower" },
       past.length > 0 && h("section", { class: "panel" }, h("h3", {}, "Recent rejoins"),
         h("table", {}, h("tbody", {}, past.map(([at, who, what]) => h("tr", {}, h("td", { class: "when" }, when(at)), h("td", {}, person(who)), h("td", { class: "soft" }, veil(what))))))),
       party && h("section", { class: "panel" }, h("h3", {}, party.s.party.locked ? "Party (locked)" : "Party"),
-        mates.length ? h("table", {}, h("tbody", {}, mates.map(([rank, name, text]) => h("tr", {}, h("td", {}, spoiler(name)), h("td", {}, h("span", { class: "mark", style: "white-space:normal" }, mark(["Not running", "Rejoining", "In Game"][rank]).firstChild, text))))))
+        mates.length ? h("table", {}, h("tbody", {}, mates.map(([rank, name, text, lead]) => h("tr", {}, h("td", {}, lead ? "👑 " : "👤 ", spoiler(name)), h("td", {}, h("span", { class: "mark", style: "white-space:normal" }, mark(["Not running", "Rejoining", "In Game"][rank]).firstChild, lead ? `${text} · Party Leader` : text))))))
           : h("p", {}, "Nobody else is in it right now."))));
   morph($("app"), next);
 }

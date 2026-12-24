@@ -2,7 +2,7 @@
 
 Puts your Roblox accounts back in your private server when they crash, disconnect, get kicked or freeze. Runs in Termux on rooted Android emulators and cloud phones.
 
-With a [party](#parties), your friends' accounts on other PCs rejoin together with yours.
+With a [party](#parties), friends on other PCs join your server and rejoin together with you.
 
 It never asks for your Roblox password or cookie.
 
@@ -39,8 +39,8 @@ Run `rejoin`, pick option **1** and paste your private server link. That's it: i
 | Option | What it does |
 | --- | --- |
 | 1. Start Auto Rejoin | Each account rejoins on its own |
-| 2. Start Follow Mode | When one account drops, the group rejoins together |
-| 3. Party | Links you with friends on other PCs |
+| 2. Party | Friends on other PCs join your server and rejoin with you |
+| 3. Start Solo Follow Mode | Your own accounts on this PC rejoin together |
 | 4. Dashboard | Live status, pause and stop |
 | 5. Set Private Server Link | One link for all accounts, or one each |
 | 6. Set Discord Webhook | Status, screenshots and pings on Discord |
@@ -59,26 +59,32 @@ Run `rejoin`, pick option **1** and paste your private server link. That's it: i
 - Restarts Roblox before it runs out of memory
 - Stops and pings you on Discord if an account gets banned
 
-## Follow mode
-
-Pick the accounts in the group, then choose who triggers a rejoin: only the main account, or anyone. All MuMu instances on the same PC share the group. Start each one with option 2.
-
-Accounts use their own link, so give them the same one to end up in the same server.
-
-Follow mode adds a small script, `zz-rejoiner.luau`, to your executor's autoexecute folder. It checks who is in your server. Without an executor, follow mode still works for disconnects.
-
 ## Parties
 
-1. One person opens option 3, picks **Make a Party** and sends the code
-2. Friends open option 3, pick **Join a Party** and type the code
-3. Everyone starts follow mode (option 2)
+**Leader:** pick option 2, then **Make a Party**, and send the code to your friends. Pick **Start Rejoin** when you're ready.
 
-The leader can lock the party, kick people, pick a new leader and set one server link for everyone. To keep your own link, pick **Use My Own Link**.
+**Friends:** pick option 2, then **Join a Party**, and type the code. Your accounts join the leader's server.
 
-- Only share the code with people you trust. Members can see the names, usernames and party link, and change the group
-- The party server gets your nickname, Roblox usernames, whether you're in game and when you last dropped. If the leader sets a party link, it gets that too. It never gets your own link. Without a party, nothing is sent
-- A party ends after 24 hours with nobody running in it. It holds up to 50 accounts
+Everyone shows up on the party screen as soon as they enter the code, even before they're in game. 👑 is the Party Leader.
+
+The leader picks when everyone rejoins, under **Change Rejoin Mode**:
+
+- **You only:** when the leader disconnects, everyone rejoins. When someone else disconnects, only they rejoin
+- **Anyone:** when any account disconnects, everyone rejoins
+
+The leader can also lock the party, kick people, change the server link and pick a new leader. To keep your own link, pick **Use My Own Link**.
+
+- With a public game link, Roblox can put people in different servers. Use a private server link to be in the same one
+- Only share the code with people you trust. Members can see the names, usernames and party link
+- The party server gets your nickname, Roblox usernames, whether you're in game and when you last dropped. It also gets the leader's server link if they agree to share it. Without a party, nothing is sent
+- A party ends after 24 hours with nobody in it. It holds up to 50 accounts
 - If you clone an instance, clone it first, then join the party on each one
+
+## Solo follow mode
+
+Like a party, but only for your own accounts on this PC. Start each MuMu instance with option 3 and pick when they rejoin together: when your main account disconnects, or when any of them does. Give them the same link to end up in the same server.
+
+Parties and solo follow mode add a small script, `zz-rejoiner.luau`, to your executor's autoexecute folder. It checks who is in your server. Without an executor, they still work for disconnects.
 
 ## Dashboard on your PC
 
