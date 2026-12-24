@@ -44,7 +44,7 @@ Run `rejoin`, pick option **1** and paste your private server link. That's it: i
 | 4. Dashboard | Live status, pause and stop |
 | 5. Set Private Server Link | One link for all accounts, or one each |
 | 6. Set Discord Webhook | Status, screenshots and pings on Discord |
-| 7. Settings | Freeze check, start after reboot, scheduled restart, daily summary, copy setup |
+| 7. Settings | Freeze check, start after reboot, scheduled restart, daily summary (one Discord post for all your instances), copy setup |
 | 8. Check Setup | Shows what works on your device |
 | 9. View Log | Shows what happened |
 | 10. Update | Gets the newest version and keeps your settings |
@@ -61,9 +61,9 @@ Run `rejoin`, pick option **1** and paste your private server link. That's it: i
 
 ## Parties
 
-**Leader:** pick option 2, then **Make a Party**, and send the code to your friends. It's copied for you, and **Copy Party Code** copies it again. When everyone is in, pick **Start Rejoin**. It starts the whole party at once, in your server.
+**Leader:** pick option 2, then **Make a Party**, and send the 4-letter code to your friends. It's copied for you, and **Copy Party Code** copies it again. When everyone is in, pick **Start Rejoin**. It starts the whole party at once, in your server.
 
-**Friends:** pick option 2, then **Join a Party**, and type the code. That's it: it waits in the background, even with Termux closed. When the leader starts, your accounts join their server. Joining a party clears your own saved server link.
+**Friends:** pick option 2, then **Join a Party**, and type the code. That's it: it waits in the background, even with Termux closed. When the leader starts, your accounts join their server. Your own saved server isn't changed, it's used again when you're not in a party.
 
 Everyone shows up on the party screen as soon as they enter the code, even before they're in game. 👑 is the Party Leader.
 
@@ -75,8 +75,8 @@ The leader can change who rejoins with **Change Follow Mode**:
 The leader can also lock the party, kick people, change the server link and pick a new leader. To keep your own link, pick **Use My Own Link**.
 
 - With a public game link, Roblox can put people in different servers. Use a private server link to be in the same one
-- Only share the code with people you trust. Members can see the names, usernames and party link
-- The party server gets your nickname, Roblox usernames, whether you're in game and when you last dropped. It also gets the leader's server link, which everyone in the party can see. Without a party, nothing is sent
+- Only share the code with people you trust. Members see your name, the first letter of your username and the party link
+- The party server gets your nickname, Roblox usernames, whether you're in game and when you last dropped. It also gets the leader's server link, which everyone in the party can see. The other devices get the full usernames too, to check who is in your server, but the rejoiner only shows the first letter. Without a party, nothing is sent
 - When the leader leaves, the party ends and rejoining stops for everyone in it. To keep it going, use **Make Someone Else Leader** first
 - A party also ends after 24 hours with nobody in it. It holds up to 50 accounts
 - If you clone an instance, clone it first, then join the party on each one
