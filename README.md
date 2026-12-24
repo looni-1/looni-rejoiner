@@ -82,7 +82,14 @@ The leader can lock the party, kick people, pick a new leader and set one server
 
 ## Dashboard on your PC
 
-See and control all your MuMu instances in your browser (Windows only). Open **PowerShell** on your PC and paste:
+See and control all your MuMu instances in your browser (Windows only):
+
+- Status, uptime, a 24-hour timeline and why each account rejoined
+- Start, pause, rejoin, update and stop
+- See the screen and change settings, including the server link
+- Notifications when an account is banned or keeps failing, or an instance stops answering
+
+To get it, open **PowerShell** on your PC and paste:
 
 ```powershell
 iwr -UseBasicParsing https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/dashboard.bat -OutFile "$([Environment]::GetFolderPath('Desktop'))\Looni Dashboard.bat"
@@ -90,11 +97,9 @@ iwr -UseBasicParsing https://raw.githubusercontent.com/looni-1/looni-rejoiner/ma
 
 Then open **Looni Dashboard** on your desktop and keep its window open. To update it, close it and run the command again.
 
-Names are hidden, so you can share your screen. Click one to show it.
+Names are hidden, so you can share your screen. Click one to show it. **Show screen** isn't hidden, so names in the game are visible there.
 
-**Stop** can only be undone in Termux, so use **Pause** for a break.
-
-It works through the folder MuMu shares with your PC, which other apps in your instances can also use.
+Most of it works through the folder MuMu shares with your PC, which other apps in your instances can also use. **Start**, **Show screen** and **Settings** go through MuMu's ADB instead, so your server link and pictures never touch that folder.
 
 ## Problems
 
@@ -104,6 +109,7 @@ It works through the folder MuMu shares with your PC, which other apps in your i
 - **Start after reboot isn't available:** your device's root doesn't support it
 - **Update failed:** run the install commands again. Your settings are kept
 - **PC dashboard says No answer:** update that instance with option 10, then stop and start it
+- **Start, Show screen or Settings don't work on the PC dashboard:** in MuMu, turn on **Device Settings > Developer options > ADB debug: Enable local connection**
 - **Stop Termux from opening the dashboard:** delete `$PREFIX/etc/profile.d/rejoin.sh`. Starting the rejoiner adds it again
 
 ### Root backup

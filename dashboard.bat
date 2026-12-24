@@ -53,7 +53,20 @@ button.danger:hover { background: #4a2022; border-color: #6b2b2d; }
 .big small { font-size: 14px; font-weight: 400; color: var(--soft); }
 .facts { grid-column: 1 / -1; font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
 .end { margin-top: auto; display: grid; gap: 12px; }
-.meta { font-size: 13px; color: var(--soft); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--well); border-radius: 8px; padding: 8px 12px; font-variant-numeric: tabular-nums; }
+.stats span { display: block; font-size: 12px; color: var(--soft); }
+.track { grid-column: 1 / -1; margin-top: 8px; }
+.track svg { display: block; width: 100%; height: 10px; border-radius: 3px; background: var(--well); }
+.track div { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--soft); }
+.shot { display: block; width: 100%; border-radius: 8px; background: var(--well); }
+label { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 0; }
+label.tall { display: block; }
+label small { display: block; color: var(--soft); }
+input { font: inherit; color: var(--ink); background: var(--well); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+input[type=checkbox] { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+input[type=number] { width: 84px; flex: none; }
+#plink { width: 100%; margin-top: 6px; -webkit-text-security: disc; }
+input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 details { border-top: 1px solid var(--line); padding-top: 12px; }
 summary { cursor: pointer; font-size: 13px; color: var(--soft); width: max-content; border-radius: 4px; }
 pre { margin-top: 10px; background: var(--well); border-radius: 8px; padding: 10px; max-height: 220px; overflow: auto; font: 12px/1.5 "Cascadia Mono", Consolas, monospace; color: #c6cdd3; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -80,16 +93,24 @@ dialog .row { justify-content: end; }
 <body>
 <main id="app"></main>
 <dialog id="box"><h2 id="boxhead"></h2><p id="boxtext"></p><form method="dialog" class="row"><button value="no">Cancel</button><button value="yes" class="main" id="boxyes"></button></form></dialog>
+<dialog id="prefs"><h2 id="prefshead"></h2><form method="dialog" autocomplete="off">
+<label><span>Freeze check<small>Restarts Roblox if the screen freezes</small></span><input type="checkbox" id="pfreeze"></label>
+<label><span>Daily summary<small>Posts your day on Discord</small></span><input type="checkbox" id="psummary"></label>
+<label><span>Scheduled restart<small>Every how many hours in game, 0 is off</small></span><input type="number" id="phours" min="0" max="168" step="any" required></label>
+<label class="tall">New private server link<small id="plinkhint"></small><input id="plink" spellcheck="false" maxlength="1000" placeholder="Leave empty to keep the current one"></label>
+<label id="pallrow"><span>Save on every running instance</span><input type="checkbox" id="pall"></label>
+<div class="row" style="margin-top:14px"><button value="no" formnovalidate>Cancel</button><button value="yes" class="main">Save</button></div></form></dialog>
 <script>
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 const units = new Map(), busy = new Map(), waits = new Map();
+const ward = new Map(), told = new Map(), shots = new Map();
 const shown = new Set(), names = new Map(), displays = new Map();
 let pattern = null;
 let seen = [], found = true, said = ["", false], reached = 0, born = Date.now(), lost = false, rolling = false;
 
 function h(tag, props, ...kids) {
-  const el = ["svg", "path", "circle"].includes(tag) ? document.createElementNS(SVG, tag) : document.createElement(tag);
+  const el = ["svg", "path", "circle", "rect"].includes(tag) ? document.createElementNS(SVG, tag) : document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) if (v !== false && v != null) el.setAttribute(k, v === true ? "" : v);
   el.append(...kids.flat().filter((k) => k !== false && k != null && k !== ""));
   return el;
@@ -180,12 +201,36 @@ function doing(a, now) {
   return { Rejoining: "About to join", Starting: "Getting ready", Paused: "Resume to rejoin", Banned: "Not watched anymore", "No Internet": "Waiting for the internet" }[a.status] || a.status;
 }
 
+function timeline(u, a) {
+  if (!a.track || !a.track.length) return null;
+  const now = nowOf(u), from = now - 86400, parts = { o: [], p: [], g: [], w: [], b: [] }, sum = { g: 0 };
+  let drops = 0;
+  a.track.forEach(([at, kind], i) => {
+    const start = Math.max(from, at), end = i + 1 < a.track.length ? a.track[i + 1][0] : now;
+    if (end <= start || !parts[kind]) return;
+    sum[kind] = (sum[kind] || 0) + end - start;
+    if (kind === "w" && i && a.track[i - 1][1] === "g") drops++;
+    parts[kind].push(h("rect", { x: ((start - from) / 60).toFixed(1), y: 0, width: Math.max(kind === "g" ? 0 : 5, (end - start) / 60).toFixed(1), height: 10, fill: { g: "var(--good)", w: "var(--wait)", b: "var(--bad)", p: "#5f6b76", o: "#3a4149" }[kind] }));
+  });
+  const all = Math.max(1, now - Math.max(from, a.track[0][0])), pct = Math.min(100, Math.round((100 * sum.g) / Math.max(1, all - (sum.p || 0))));
+  const text = `${pct}% in game, ${plural(drops, "drop")}`;
+  return h("div", { class: "track", title: "Green: in game. Yellow: rejoining. Dark grey: rejoiner off. Light grey: paused. Red: banned." },
+    h("svg", { viewBox: "0 0 1440 10", preserveAspectRatio: "none", role: "img", "aria-label": `Last ${span(all)}: ${text}` }, Object.values(parts).flat()),
+    h("div", {}, h("span", {}, "24h ago"), h("span", {}, all < 86000 ? `Last ${span(all)}: ${text}` : text), h("span", {}, "now")));
+}
+
+function reasons(u) {
+  const top = Object.entries(u.s.day.why || {}).sort((a, b) => b[1] - a[1]), more = top.slice(3).reduce((n, [, c]) => n + c, 0);
+  return top.length ? `Why today: ${top.slice(0, 3).map(([text, n]) => `${n}x ${text}`).join(", ")}${more ? `, ${more}x other` : ""}` : "";
+}
+
 function account(u, a, many) {
   const now = nowOf(u), day = u.s.day.accounts[a.pkg], on = u.s.day.on;
   const inGame = a.status === "In Game";
   const facts = [
     day && on > 60 ? `Today ${Math.min(100, Math.round((100 * day.in) / on))}% in game` : null,
     day ? plural(day.rejoins, "rejoin") : null,
+    day && day.best >= 60 ? `longest ${span(day.best)}` : null,
     a.fails > 1 && !inGame ? `${a.fails} failed tries in a row` : null,
   ].filter(Boolean).join(" · ");
   return h("div", { class: "acc", "data-key": a.pkg },
@@ -193,6 +238,7 @@ function account(u, a, many) {
     many ? mark(a.status) : h("span", {}),
     h("div", { class: inGame ? "big" : "big text" }, inGame ? [clock(now - a.game_since), " ", h("small", {}, "in game")] : doing(a, now)),
     h("div", { class: "facts" }, facts || "Nothing counted yet today"),
+    timeline(u, a),
     many && h("div", { class: "row", style: "grid-column:1/-1;margin-top:8px" }, btn("Rejoin", "rejoin", u, { "data-pkg": a.pkg, "aria-label": "Rejoin this account", disabled: busy.has(u.id) || u.s.paused || a.status === "Banned" })));
 }
 
@@ -201,26 +247,31 @@ function card(u) {
   const who = people(u.s.accounts.map((a) => a.name));
   if (!isLive(u) && off) return idle(name, busy.get(u.id), "This can take a minute or two.", who, u.id);
   if (!isLive(u) && !isStopped(u) && u.s.accounts.every((a) => a.status === "Banned")) return idle(name, "Banned", "Every account here is banned from the experience, so the rejoiner stopped.", who, u.id);
-  if (!isLive(u)) return idle(name, isStopped(u) ? "Stopped" : "Not running", "Start it again in Termux with option 1 or 2.", who, u.id);
+  if (!isLive(u)) return idle(name, isStopped(u) ? "Stopped" : "Not running", `${u.s.index >= 0 ? "Press Start, or start it" : "Start it"} in Termux with option 1 or 2.`, who, u.id, u.s.index >= 0);
   const worst = ["Banned", "No Internet", "Rejoining", "Joining", "Starting", "Paused"].find((x) => u.s.accounts.some((a) => a.status === x)) || "In Game";
   return h("section", { class: worst === "In Game" || worst === "Paused" ? "card" : "card odd", "aria-label": name, "data-key": u.id },
     h("header", {}, h("div", { style: "min-width:0" }, h("h2", { title: name }, name), h("div", { class: "soft" }, veil([tag !== name && tag, mode(u)].filter(Boolean).join(" · ")))), mark(worst)),
     u.s.accounts.map((a) => account(u, a, many)),
+    shots.has(u.id) && (shots.get(u.id).url ? h("img", { class: "shot", src: shots.get(u.id).url, alt: `Screen of ${name}` }) : h("p", {}, "Getting the screen")),
     h("div", { class: "end" },
-      h("div", { class: "meta" }, `CPU ${Math.round(u.s.cpu)}% · RAM ${Math.round(u.s.ram)}% · running for ${span(nowOf(u) - u.s.up)}`),
+      reasons(u) && h("div", { class: "facts" }, veil(reasons(u))),
+      h("div", { class: "stats" }, [["Uptime", clock(nowOf(u) - u.s.up)], ["CPU", `${Math.round(u.s.cpu)}%`], ["RAM", `${Math.round(u.s.ram)}%`]].map(([label, value]) => h("div", {}, h("span", {}, label), value))),
       h("div", { class: "row" },
         u.s.paused ? btn("Resume", "resume", u, { disabled: off }) : btn("Pause", "pause", u, { disabled: off }),
         btn(many ? "Rejoin all" : "Rejoin", "rejoin", u, { disabled: off || u.s.paused || u.s.accounts.every((a) => a.status === "Banned") }),
         u.s.news && btn(u.s.news === "restart" ? "Restart to finish update" : "Update", "update", u, { disabled: off || rolling }),
+        u.s.index >= 0 && btn(shots.has(u.id) ? "Hide screen" : "Show screen", "shot", u),
+        u.s.index >= 0 && u.s.settings && btn("Settings", "prefs", u, { disabled: off }),
         btn("Stop", "stop", u, { disabled: off, class: "danger" }),
         off && h("span", { class: "soft" }, busy.get(u.id))),
       h("details", {}, h("summary", {}, "Log"), h("pre", { tabindex: "0" }, u.s.log.length ? veil(u.s.log.join("\n")) : "Empty"))));
 }
 
-function idle(name, status, text, who, key) {
+function idle(name, status, text, who, key, start) {
   return h("section", { class: "card", "aria-label": name, "data-key": key },
     h("header", {}, h("div", { style: "min-width:0" }, h("h2", { title: name }, name), h("div", { class: "soft" }, who)), mark(status)),
-    h("p", {}, text));
+    h("p", {}, text),
+    start && h("div", { class: "row" }, h("button", { type: "button", "data-do": "start", "data-id": key }, "Start")));
 }
 
 function silent() {
@@ -232,8 +283,8 @@ function silent() {
     g.names.push(m[1]); g.age = Math.min(g.age, age); groups.set(key, g);
   }
   return [...groups].sort().map(([, g]) => g.age < 120
-    ? idle(g.title, "No answer", "It was just stopped, or it's on an older version. If it's running, use option 10 (Update) there, then stop it and start it again.", people(g.names), g.id)
-    : idle(g.title, "Not running", `Last seen ${span(g.age)} ago. Start it in Termux with option 1 or 2.`, people(g.names), g.id));
+    ? busy.has(g.id) ? idle(g.title, busy.get(g.id), "This can take a minute or two.", people(g.names), g.id) : idle(g.title, "No answer", "It was just stopped, or it's on an older version. If it's running, use option 10 (Update) there, then stop it and start it again.", people(g.names), g.id)
+    : idle(g.title, busy.get(g.id) || "Not running", `Last seen ${span(g.age)} ago. ${/^\d+$/.test(g.id) ? "Open it in MuMu and press Start" : "Start it in Termux with option 1 or 2"}.`, people(g.names), g.id, /^\d+$/.test(g.id) && !busy.has(g.id)));
 }
 
 function draw() {
@@ -252,6 +303,8 @@ function draw() {
     h("header", {},
       h("div", {}, h("h1", {}, head), h("p", {}, lost ? "Open the dashboard file again. Rejoining keeps going without it." : anyNews ? "A new version is available." : "Looni Rejoiner on this PC")),
       h("div", { class: "row" },
+        names.size > 0 && btn(shown.size ? "Hide names" : "Show names", "names"),
+        "Notification" in window && btn(alerts ? "Alerts are on" : "Turn on alerts", "alerts"),
         paused ? btn("Resume all", "all-resume", null, { disabled: idleAll }) : btn("Pause all", "all-pause", null, { disabled: idleAll }),
         btn("Rejoin all", "all-rejoin", null, { disabled: idleAll || paused }),
         btn("Update all", "all-update", null, { disabled: idleAll || rolling, class: anyNews ? "main" : null }))),
@@ -269,6 +322,92 @@ function draw() {
   morph($("app"), next);
 }
 
+let alerts = false;
+try { alerts = localStorage.getItem("alerts") === "on" && Notification.permission === "granted"; } catch {}
+
+function notify(id, name, text) {
+  const key = `${id} ${text}`, now = Date.now();
+  if (!alerts || now - (told.get(key) || 0) < 1800000) return;
+  told.set(key, now);
+  try { new Notification(name, { body: text, tag: key }); } catch {}
+}
+
+function watchdog() {
+  const now = Date.now();
+  for (const u of units.values()) {
+    const w = ward.get(u.id) || { gone: 0, sent: false };
+    const flags = u.s.accounts.map((a) => (a.status === "Banned" ? "An account got banned from the experience." : a.fails >= 3 && a.status !== "In Game" ? "An account can't stay in game." : ""));
+    if (w.flags) flags.forEach((text, i) => text && text !== w.flags[i] && notify(u.id, title(u), text));
+    Object.assign(w, { flags, name: title(u), off: isStopped(u) || busy.has(u.id) || rolling || u.s.accounts.every((a) => a.status === "Banned") });
+    ward.set(u.id, w);
+  }
+  for (const [id, w] of ward) {
+    if (w.off || isLive(units.get(id))) Object.assign(w, { gone: 0, sent: false, live: w.live || !w.off });
+    else if (!w.live) continue;
+    else if (!w.gone) w.gone = now;
+    else if (!w.sent && now - w.gone > 25000) { w.sent = true; notify(id, w.name, "It stopped answering."); }
+  }
+}
+
+async function toggleAlerts() {
+  if (!alerts && (await Notification.requestPermission()) !== "granted") return say("Your browser blocks notifications for this page. Allow them in the address bar, then try again.", true);
+  alerts = !alerts;
+  try { localStorage.setItem("alerts", alerts ? "on" : "off"); } catch {}
+  say(alerts ? "You get a notification when an account is banned or keeps failing, or an instance stops answering. Keep this page open." : "Alerts are off.");
+}
+
+async function ask(path, body, secs = 30) {
+  try {
+    const res = await fetch(path, { method: "POST", headers: { "X-Looni": "1" }, body: JSON.stringify(body), signal: AbortSignal.timeout(secs * 1000) });
+    return { ok: res.ok, text: await res.text() };
+  } catch { return { ok: false, text: "The dashboard didn't answer" }; }
+}
+
+async function shoot(id) {
+  const shot = shots.get(id);
+  if (!shot || shot.busy) return;
+  shot.busy = true;
+  try {
+    const res = await fetch(`/api/shot?to=${id}`, { headers: { "X-Looni": "1" }, signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(await res.text());
+    const url = URL.createObjectURL(await res.blob()), old = shot.url;
+    if (shots.get(id) !== shot) return URL.revokeObjectURL(url);
+    shot.url = url; draw();
+    if (old) URL.revokeObjectURL(old);
+  } catch (e) {
+    if (shots.get(id) === shot) { closeShot(id); say(`${units.has(id) ? title(units.get(id)) : id}: ${e.message}.`, true); }
+  } finally { shot.busy = false; shot.at = Date.now(); }
+}
+
+function closeShot(id) {
+  const shot = shots.get(id);
+  shots.delete(id);
+  if (shot && shot.url) URL.revokeObjectURL(shot.url);
+  draw();
+}
+
+async function options(u) {
+  const now = u.s.settings, live = lively().filter((x) => x.s.settings && x.s.index >= 0), box = $("prefs");
+  $("prefshead").textContent = `${title(u)} settings`;
+  $("pfreeze").checked = now.freeze_check; $("psummary").checked = now.summary; $("phours").value = now.restart_hours;
+  $("plink").value = ""; $("pall").checked = false; $("pallrow").hidden = live.length < 2; $("pallrow").style.display = live.length < 2 ? "none" : "";
+  $("plinkhint").textContent = now.party ? "Your party's link is used instead of this one." : now.many ? "Replaces the separate link of every account on it." : "";
+  box.returnValue = "no"; box.showModal();
+  await closed(box);
+  const set = { freeze_check: $("pfreeze").checked, summary: $("psummary").checked, restart_hours: Number($("phours").value) }, link = $("plink").value.trim();
+  $("plink").value = "";
+  if (box.returnValue !== "yes") return;
+  if (link) set.link = link;
+  const bad = [], all = $("pall").checked ? live : [u];
+  for (const x of all) {
+    busy.set(x.id, "Saving"); draw();
+    const r = await ask("/api/set", { to: x.id, set: JSON.stringify(set) });
+    busy.delete(x.id);
+    if (!r.ok) bad.push(`${title(x)}: ${r.text}.`);
+  }
+  say(bad.length ? bad.join(" ") : `Saved on ${plural(all.length, "instance")}. Link and scheduled restart are used from the next rejoin.`, bad.length);
+}
+
 let hush;
 const say = (text, bad) => { said = [text, !!bad]; clearTimeout(hush); hush = setTimeout(() => rolling || say(""), 20000); draw(); };
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -283,6 +422,8 @@ async function poll() {
       ids.add(id);
       try { const s = JSON.parse(text); const u = { id, age, at, s }; card(u); s.history.forEach(([a, b, c]) => a + b + c); if (s.party) s.party.mates.forEach(([a, b]) => b.trim()); units.set(id, u); } catch {}
     }
+    watchdog();
+    for (const id of shots.keys()) if (!isLive(units.get(id)) && !busy.has(id)) closeShot(id);
     for (const [id, u] of units) if (!ids.has(id) && Date.now() - u.at > 60000) units.delete(id);
     for (const [id, w] of waits) { const u = units.get(w.to); if (u && u.s.did.id === id) { waits.delete(id); w.done(u.s.did); } }
   } catch { if (Date.now() - reached > 9000) lost = true; }
@@ -300,10 +441,12 @@ async function send(id, job, pkg, secs = 25) {
   } catch { return { ok: false, text: "couldn't be reached" }; } finally { waits.delete(nonce); busy.delete(id); draw(); }
 }
 
+const closed = (box) => new Promise((r) => { box.onclose = () => box.open || r(); });
+
 function sure(head, text, yes) {
   $("boxhead").textContent = head; $("boxtext").textContent = text; $("boxyes").textContent = yes;
   const box = $("box"); box.returnValue = "no"; box.showModal();
-  return new Promise((r) => box.addEventListener("close", () => r(box.returnValue === "yes"), { once: true }));
+  return closed(box).then(() => box.returnValue === "yes");
 }
 
 async function roll(ids) {
@@ -336,6 +479,17 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-do]");
   if (!b || b.disabled) return;
   const { do: job, id, pkg } = b.dataset, u = units.get(id);
+  if (job === "names") { const every = [...names.values()], on = shown.size; shown.clear(); if (!on) every.forEach((n) => shown.add(n)); return draw(); }
+  if (job === "alerts") return toggleAlerts();
+  if (job === "prefs") return options(u);
+  if (job === "shot") { if (shots.has(id)) return closeShot(id); shots.set(id, { url: "", at: 0, busy: false }); draw(); return shoot(id); }
+  if (job === "start") {
+    const name = u ? title(u) : `MuMu ${id}`;
+    busy.set(id, "Starting"); draw();
+    const r = await ask("/api/start", { to: id });
+    busy.delete(id);
+    return say(r.ok ? `${name}: started. It shows up here in a few seconds.` : `${name}: ${r.text}.`, !r.ok);
+  }
   const full = u && title(u) + (u.s.index >= 0 && title(u) !== `MuMu ${u.s.index}` ? ` (MuMu ${u.s.index})` : "");
   if (job === "update" || job === "all-update") {
     const ids = id ? [id] : lively().filter((x) => !busy.has(x.id)).map((x) => x.id), news = ids.some((x) => units.get(x).s.news);
@@ -346,7 +500,7 @@ document.addEventListener("click", async (e) => {
     const got = await Promise.all(ids.map((x) => send(x, act))), bad = ids.filter((_, i) => !got[i].ok);
     say(bad.length ? `No answer from ${bad.map((x) => title(units.get(x))).join(", ")}.` : `${{ pause: "Paused", resume: "Resumed", rejoin: "Rejoining" }[act]} ${plural(ids.length, "instance")}.`, bad.length);
   } else {
-    if (job === "stop" && !(await sure(`Stop ${full}?`, "It stops rejoining, and you can only start it again from Termux. To take a break, use Pause.", "Stop"))) return;
+    if (job === "stop" && !(await sure(`Stop ${full}?`, "It stops rejoining until you press Start. To take a break, use Pause.", "Stop"))) return;
     const name = title(u), r = await send(id, job, pkg);
     say(r.ok ? `${name}: ${r.text}.` : `${name}: ${r.text}.`, !r.ok);
   }
@@ -354,6 +508,7 @@ document.addEventListener("click", async (e) => {
 
 (async () => { for (;;) { await poll(); await nap(2000); } })();
 setInterval(draw, 1000);
+setInterval(() => { if (!document.hidden) for (const [id, s] of shots) if (Date.now() - s.at > 10000) shoot(id); }, 1000);
 document.addEventListener("visibilitychange", () => document.hidden || poll());
 </script>
 </body>
@@ -364,11 +519,14 @@ $ProgressPreference = 'SilentlyContinue'
 $Host.UI.RawUI.WindowTitle = 'Looni Rejoiner Dashboard'
 $jobs = 'pause', 'resume', 'rejoin', 'restart', 'update', 'stop'
 
+function Get-Apps {
+    $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    try { Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'MuMu*' -and $_.InstallLocation } } catch { }
+}
+
 function Get-Spots {
     $spots = @([IO.Path]::Combine([Environment]::GetFolderPath('MyDocuments'), 'MuMuSharedFolder'))
-    $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
-    $apps = try { Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'MuMu*' -and $_.InstallLocation } } catch { }
-    foreach ($app in $apps) {
+    foreach ($app in Get-Apps) {
         try {
             foreach ($vm in Get-ChildItem ([IO.Path]::Combine($app.InstallLocation.Trim('"'), 'vms\*\*.nemu')) -ErrorAction SilentlyContinue) {
                 $found = [regex]::Match((Read-Text $vm.FullName), 'name="MuMuShared" hostPath="([^"]+)"')
@@ -391,17 +549,23 @@ function Read-Text($path) {
     try { (New-Object IO.StreamReader($file)).ReadToEnd() } finally { $file.Dispose() }
 }
 
-function Get-State {
+function Send-Beat {
     $now = [DateTime]::UtcNow
-    $due = ($now - $script:beat).TotalSeconds -gt 4
-    if (-not $script:shared -or ($due -and -not $script:any)) { $script:shared = Find-Shared }
+    if (-not $script:shared -or ($now - $script:beat).TotalSeconds -le 4) { return }
+    try { [IO.File]::WriteAllText((Join-Path $script:shared '.web'), [string]$now.Ticks) } catch { }
+    $script:beat = $now
+}
+
+function Get-State {
+    $now = $script:asked = [DateTime]::UtcNow
+    if (-not $script:shared -or (-not $script:any -and ($now - $script:looked).TotalSeconds -gt 4)) {
+        $script:shared = Find-Shared
+        $script:looked = $now
+    }
     $live = @()
     $seen = @()
     if ($script:shared) {
-        if ($due) {
-            try { [IO.File]::WriteAllText((Join-Path $script:shared '.web'), [string]$now.Ticks) } catch { }
-            $script:beat = $now
-        }
+        Send-Beat
         foreach ($file in Get-ChildItem -LiteralPath $script:shared -Force -File) {
             try {
                 if ($file.Name -match '^\.web-([\w-]{1,20})$' -and $file.Length -lt 300KB -and $live.Count -lt 50) {
@@ -428,15 +592,86 @@ function Send-Order($body) {
     $true
 }
 
+function Invoke-Tool($exe, $line) {
+    $info = New-Object Diagnostics.ProcessStartInfo $exe, $line
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $tool = [Diagnostics.Process]::Start($info)
+    try {
+        $tool.StandardInput.Close()
+        $data = New-Object IO.MemoryStream
+        if (-not $tool.StandardOutput.BaseStream.CopyToAsync($data).Wait(7000)) { throw "MuMu didn't answer in time" }
+        , $data.ToArray()
+    } finally {
+        if (-not $tool.HasExited) { try { $tool.Kill() } catch { } }
+        $tool.Dispose()
+    }
+}
+
+function Connect-Phone($index) {
+    if ("$index" -notmatch '^\d{1,4}$') { throw 'That only works for MuMu instances' }
+    if (-not $script:adb) {
+        $folder = foreach ($app in Get-Apps) { foreach ($sub in 'nx_main', 'shell') { [IO.Path]::Combine($app.InstallLocation.Trim('"'), $sub) } }
+        $folder = $folder | Where-Object { [IO.File]::Exists("$_\adb.exe") -and [IO.File]::Exists("$_\MuMuManager.exe") } | Select-Object -First 1
+        if (-not $folder) { throw "Can't find MuMu on this PC" }
+        $script:manager = "$folder\MuMuManager.exe"
+        $info = New-Object Diagnostics.ProcessStartInfo "$folder\adb.exe", "-P $adbPort start-server"
+        $info.WindowStyle = 'Hidden'
+        [void][Diagnostics.Process]::Start($info).WaitForExit(7000)
+        $script:adb = "$folder\adb.exe"
+    }
+    $about = [Text.Encoding]::UTF8.GetString((Invoke-Tool $script:manager "info -v $index")) | ConvertFrom-Json
+    if (-not $about.is_android_started -or -not $about.adb_port) { throw "MuMu $index isn't open. Open it in MuMu first" }
+    $place = "127.0.0.1:$([int]$about.adb_port)"
+    [void](Invoke-Tool $script:adb "-P $adbPort connect $place")
+    "-P $adbPort -s $place"
+}
+
+function Invoke-Phone($index, $script) {
+    $at = Connect-Phone $index
+    $code = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script.Replace("`r", '')))
+    $said = [Text.Encoding]::UTF8.GetString((Invoke-Tool $script:adb "$at shell `"run-as com.termux /system/bin/su -c 'echo $code | base64 -d | sh'`"")).Trim()
+    if (-not $said) { throw "No answer from MuMu $index. Turn on ADB debug there (Device Settings > Developer options) and check that Termux has root" }
+    ($said -split "`n")[-1].Trim()
+}
+
+function Get-Shot($index) {
+    $at = Connect-Phone $index
+    $png = Invoke-Tool $script:adb "$at exec-out screencap -p"
+    if ($png.Length -lt 100 -or $png[0] -ne 0x89 -or $png[1] -ne 0x50) { throw "Can't get a picture. Turn on ADB debug in MuMu $index (Device Settings > Developer options)" }
+    , $png
+}
+
+function Start-Rejoiner($index) {
+    Invoke-Phone $index @"
+b=/data/data/com.termux/files/usr/bin
+h=/data/data/com.termux/files/home
+up() { pgrep -f 'bin/rejoi[n] run' > /dev/null; }
+[ -x `$b/rejoin ] || { echo "The rejoiner isn't installed there"; exit; }
+up && { echo "It's already running"; exit; }
+rm -f `$h/.rejoin_pause
+setsid `$b/python `$b/rejoin run > `$h/rejoin.log 2>&1 < /dev/null &
+sleep 3
+up && echo ok || { echo "It didn't start"; tail -n 1 `$h/rejoin.log; }
+"@
+}
+
+function Set-Options($index, $options) {
+    $code = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($options))
+    Invoke-Phone $index "b=/data/data/com.termux/files/usr/bin; echo $code | base64 -d | `$b/python `$b/rejoin set"
+}
+
 function Send-Reply($context, $code, $type, $text) {
     $reply = $context.Response
     $reply.StatusCode = $code
-    $reply.ContentType = "$type; charset=utf-8"
+    $reply.ContentType = $(if ($text -is [byte[]]) { $type } else { "$type; charset=utf-8" })
     $reply.Headers.Add('Cache-Control', 'no-store')
     $reply.Headers.Add('X-Content-Type-Options', 'nosniff')
     $reply.Headers.Add('X-Frame-Options', 'DENY')
-    $reply.Headers.Add('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-    $bytes = [Text.Encoding]::UTF8.GetBytes($text)
+    $reply.Headers.Add('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+    $bytes = $(if ($text -is [byte[]]) { , $text } else { , [Text.Encoding]::UTF8.GetBytes($text) })
     $reply.ContentLength64 = $bytes.Length
     $reply.OutputStream.Write($bytes, 0, $bytes.Length)
     $reply.Close()
@@ -459,7 +694,8 @@ function Start-Listener {
     throw 'Ports 4488 to 4492 are all in use.'
 }
 
-$script:beat = [DateTime]::MinValue
+$adbPort = 5047
+$script:beat = $script:looked = $script:asked = [DateTime]::MinValue
 try {
     $script:shared = Find-Shared
     $url = Start-Listener
@@ -471,7 +707,7 @@ try {
         $context = $null
         try {
             $wait = $script:listener.GetContextAsync()
-            while (-not $wait.Wait(500)) { }
+            while (-not $wait.Wait(500)) { if (([DateTime]::UtcNow - $script:asked).TotalSeconds -lt 150) { Send-Beat } }
             $context = $wait.Result
             $request = $context.Request
             $route = "$($request.HttpMethod) $($request.Url.AbsolutePath)"
@@ -484,6 +720,14 @@ try {
             } elseif ($route -eq 'POST /api/do' -and $request.ContentLength64 -gt 0 -and $request.ContentLength64 -lt 1000) {
                 $ok = Send-Order (New-Object IO.StreamReader($request.InputStream)).ReadToEnd()
                 Send-Reply $context $(if ($ok) { 200 } else { 400 }) 'text/plain' "$ok"
+            } elseif ($route -eq 'GET /api/shot') {
+                try { Send-Reply $context 200 'image/png' (Get-Shot $request.QueryString['to']) } catch { Send-Reply $context 400 'text/plain' $_.Exception.Message }
+            } elseif ($route -in 'POST /api/start', 'POST /api/set' -and $request.ContentLength64 -gt 0 -and $request.ContentLength64 -lt 3000) {
+                $said = try {
+                    $ask = (New-Object IO.StreamReader($request.InputStream)).ReadToEnd() | ConvertFrom-Json
+                    if ($route -eq 'POST /api/start') { Start-Rejoiner $ask.to } else { Set-Options $ask.to "$($ask.set)" }
+                } catch { $_.Exception.Message }
+                Send-Reply $context $(if ($said -eq 'ok') { 200 } else { 400 }) 'text/plain' "$said"
             } else {
                 Send-Reply $context 404 'text/plain' 'no'
             }
@@ -497,4 +741,5 @@ try {
     Read-Host '  Press Enter to close'
 } finally {
     if ($script:listener) { $script:listener.Close() }
+    if ($script:adb) { try { [void](Invoke-Tool $script:adb "-P $adbPort kill-server") } catch { } }
 }
