@@ -76,7 +76,10 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: f
 td { padding: 7px 12px 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; vertical-align: top; }
 td:last-child { padding-right: 0; }
 tr:first-child td { border-top: 0; }
-td.when { width: 74px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.when { width: 104px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.up { width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 400; font-size: 12px; color: var(--soft); padding: 4px 0; }
+th.up { text-align: right; }
 @media (max-width: 520px) {
   .lower td { display: block; border-top: 0; padding: 0; width: auto; }
   .lower tr { display: block; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -144,7 +147,8 @@ const span = (s) => { const m = Math.max(0, Math.floor(s / 60)); return m < 60 ?
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const nowOf = (u) => u.s.updated + u.age + (Date.now() - u.at) / 1000;
 const isStopped = (u) => u.s.did.text === "Stopped";
-const isLive = (u) => u && !isStopped(u) && u.age + (Date.now() - u.at) / 1000 < 20;
+const isOpen = (u) => u && !isStopped(u) && u.age + (Date.now() - u.at) / 1000 < 20;
+const isLive = (u) => isOpen(u) && !u.s.idle;
 const title = (u) => (u.s.device && u.s.device !== "Roblox" ? u.s.device : u.s.index >= 0 ? `MuMu ${u.s.index}` : "This device");
 const list = () => [...units.values()].sort((a, b) => a.s.index - b.s.index || (a.id < b.id ? -1 : 1));
 const lively = () => list().filter(isLive);
@@ -198,7 +202,7 @@ const mode = (u) => u.s.mode.replace(/^Following (.*?)( - .*seen \d+s ago)$/, "F
 function doing(a, now) {
   if (a.status === "Rejoining" && a.next > now) return `Next try in ${brief(a.next - now)}`;
   if (a.status === "Joining") return `Loading for ${brief(now - a.since)}`;
-  return { Rejoining: "About to join", Starting: "Getting ready", Paused: "Resume to rejoin", Banned: "Not watched anymore", "No Internet": "Waiting for the internet" }[a.status] || a.status;
+  return { Rejoining: "About to join", Starting: "Getting ready", Paused: "Resume to rejoin", Waiting: "Waiting for the party leader", Banned: "Not watched anymore", "No Internet": "Waiting for the internet" }[a.status] || a.status;
 }
 
 function timeline(u, a) {
@@ -245,11 +249,12 @@ function account(u, a, many) {
 function card(u) {
   const many = u.s.accounts.length > 1, off = busy.has(u.id), name = title(u), tag = u.s.index >= 0 ? `MuMu ${u.s.index}` : "";
   const who = people(u.s.accounts.map((a) => a.name));
+  if (u.s.idle && isOpen(u) && !off) return idle(name, "Ready", "The rejoiner is open in Termux, but not started yet.", who, u.id, true);
   if (!isLive(u) && off) return idle(name, busy.get(u.id), "This can take a minute or two.", who, u.id);
-  if (!isLive(u) && !isStopped(u) && u.s.accounts.every((a) => a.status === "Banned")) return idle(name, "Banned", "Every account here is banned from the experience, so the rejoiner stopped.", who, u.id);
+  if (!isLive(u) && !isStopped(u) && u.s.accounts.length && u.s.accounts.every((a) => a.status === "Banned")) return idle(name, "Banned", "Every account here is banned from the experience, so the rejoiner stopped.", who, u.id);
   if (!isLive(u)) return idle(name, isStopped(u) ? "Stopped" : "Not running", `${u.s.index >= 0 ? "Press Start, or start it" : "Start it"} in Termux.`, who, u.id, u.s.index >= 0);
-  const worst = ["Banned", "No Internet", "Rejoining", "Joining", "Starting", "Paused"].find((x) => u.s.accounts.some((a) => a.status === x)) || "In Game";
-  return h("section", { class: worst === "In Game" || worst === "Paused" ? "card" : "card odd", "aria-label": name, "data-key": u.id },
+  const worst = ["Banned", "No Internet", "Rejoining", "Joining", "Starting", "Paused", "Waiting"].find((x) => u.s.accounts.some((a) => a.status === x)) || "In Game";
+  return h("section", { class: ["In Game", "Paused", "Waiting"].includes(worst) ? "card" : "card odd", "aria-label": name, "data-key": u.id },
     h("header", {}, h("div", { style: "min-width:0" }, h("h2", { title: name }, name), h("div", { class: "soft" }, veil([tag !== name && tag, mode(u)].filter(Boolean).join(" · ")))), mark(worst)),
     u.s.accounts.map((a) => account(u, a, many)),
     shots.has(u.id) && (shots.get(u.id).url ? h("img", { class: "shot", src: shots.get(u.id).url, alt: `Screen of ${name}` }) : h("p", {}, "Getting the screen")),
@@ -289,7 +294,7 @@ function silent() {
 
 function draw() {
   learn();
-  const all = list(), live = lively(), accs = live.flatMap((u) => u.s.accounts), inGame = accs.filter((a) => a.status === "In Game").length;
+  const all = list(), live = lively(), accs = all.filter(isOpen).flatMap((u) => u.s.accounts), inGame = accs.filter((a) => a.status === "In Game").length;
   const early = Date.now() - born < 12000, quiet = early ? [] : silent(), anyNews = live.some((u) => u.s.news);
   const head = lost ? "Dashboard is closed" : accs.length ? `${inGame} of ${accs.length} in game` : early ? "Looking for your instances" : quiet.length ? "No instance is answering" : "Nothing running";
   document.title = accs.length && !lost ? `${inGame}/${accs.length} · Looni Rejoiner` : "Looni Rejoiner";
@@ -298,7 +303,9 @@ function draw() {
   const party = live.find((u) => u.s.party && !u.s.party.ended), mine = new Set(all.flatMap((u) => u.s.accounts.map((a) => a.name.toLowerCase())));
   const mates = party ? party.s.party.mates.filter(([, name]) => !mine.has(name.replace(/^.*\((\w+)\)$/, "$1").toLowerCase())) : [];
   const today = new Date().toDateString();
-  const when = (at) => { const d = new Date(at * 1000); return d.toDateString() === today ? `${two(d.getHours())}:${two(d.getMinutes())}` : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+  const clockAt = (d) => `${two(d.getHours())}:${two(d.getMinutes())}`;
+  const when = (at) => { const d = new Date(at * 1000); return d.toDateString() === today ? clockAt(d) : `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${clockAt(d)}`; };
+  const played = (what) => /^(.*?) · connected for (.+)$/.exec(what) || [what, what, ""];
   const next = h("main", { id: "app" },
     h("header", {},
       h("div", {}, h("h1", {}, head), h("p", {}, lost ? "Open the dashboard file again. Rejoining keeps going without it." : anyNews ? "A new version is available." : "Looni Rejoiner on this PC")),
@@ -315,7 +322,8 @@ function draw() {
           h("p", {}, early ? "Running instances show up within a few seconds." : found ? "Start the rejoiner in MuMu and it shows up here." : "Start the rejoiner once in MuMu, then come back here.")),
     !lost && (past.length > 0 || party) && h("div", { class: "lower" },
       past.length > 0 && h("section", { class: "panel" }, h("h3", {}, "Recent rejoins"),
-        h("table", {}, h("tbody", {}, past.map(([at, who, what]) => h("tr", {}, h("td", { class: "when" }, when(at)), h("td", {}, person(who)), h("td", { class: "soft" }, veil(what))))))),
+        h("table", {}, h("thead", {}, h("tr", {}, h("th", { class: "when" }, "Time"), h("th", {}, "Account"), h("th", {}, "Reason"), h("th", { class: "up", title: "How long it was in game before it dropped" }, "Uptime"))),
+          h("tbody", {}, past.map(([at, who, what]) => h("tr", {}, h("td", { class: "when" }, when(at)), h("td", {}, person(who)), h("td", { class: "soft" }, veil(played(what)[1])), h("td", { class: "up" }, played(what)[2] || "–")))))),
       party && h("section", { class: "panel" }, h("h3", {}, party.s.party.locked ? "Party (locked)" : "Party"),
         mates.length ? h("table", {}, h("tbody", {}, mates.map(([rank, name, text, lead]) => h("tr", {}, h("td", {}, lead ? "👑 " : "👤 ", spoiler(name)), h("td", {}, h("span", { class: "mark", style: "white-space:normal" }, mark(["Not running", "Rejoining", "In Game"][rank]).firstChild, lead ? `${text} · Party Leader` : text))))))
           : h("p", {}, "Nobody else is in it right now."))));
@@ -339,7 +347,7 @@ function watchdog() {
     const w = ward.get(u.id) || { gone: 0, sent: false };
     const flags = u.s.accounts.map((a) => (a.status === "Banned" ? "An account got banned from the experience." : a.fails >= 3 && a.status !== "In Game" ? "An account can't stay in game." : ""));
     if (w.flags) flags.forEach((text, i) => text && text !== w.flags[i] && notify(u.id, title(u), text));
-    Object.assign(w, { flags, name: title(u), off: isStopped(u) || busy.has(u.id) || rolling || u.s.accounts.every((a) => a.status === "Banned") });
+    Object.assign(w, { flags, name: title(u), off: isStopped(u) || u.s.idle || busy.has(u.id) || rolling || u.s.accounts.every((a) => a.status === "Banned") });
     ward.set(u.id, w);
   }
   for (const [id, w] of ward) {
@@ -435,7 +443,7 @@ async function poll() {
 
 async function send(id, job, pkg, secs = 25) {
   const u = units.get(id), nonce = [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("");
-  busy.set(id, { pause: "Pausing", resume: "Resuming", rejoin: "Asking", update: "Updating", stop: "Stopping" }[job]); draw();
+  busy.set(id, { pause: "Pausing", resume: "Resuming", rejoin: "Asking", update: "Updating", stop: "Stopping", start: "Starting" }[job]); draw();
   try {
     const answer = new Promise((done) => waits.set(nonce, { to: id, done }));
     const res = await fetch("/api/do", { method: "POST", headers: { "X-Looni": "1" }, body: JSON.stringify({ to: id, id: nonce, do: job, pkg: pkg || "" }) });
@@ -489,7 +497,7 @@ document.addEventListener("click", async (e) => {
   if (job === "start") {
     const name = u ? title(u) : `MuMu ${id}`;
     busy.set(id, "Starting"); draw();
-    const r = await ask("/api/start", { to: id });
+    const r = u && u.s.idle && isOpen(u) ? await send(id, "start") : await ask("/api/start", { to: id });
     busy.delete(id);
     return say(r.ok ? `${name}: started. It shows up here in a few seconds.` : `${name}: ${r.text}.`, !r.ok);
   }
@@ -520,7 +528,22 @@ document.addEventListener("visibilitychange", () => document.hidden || poll());
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Host.UI.RawUI.WindowTitle = 'Looni Rejoiner Dashboard'
-$jobs = 'pause', 'resume', 'rejoin', 'restart', 'update', 'stop'
+$jobs = 'pause', 'resume', 'rejoin', 'restart', 'update', 'stop', 'start'
+
+$source = 'https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/dashboard.bat'
+
+function Get-Update {
+    $script:checked = [DateTime]::UtcNow
+    try {
+        $new = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest $source -UseBasicParsing -TimeoutSec 5).RawContentStream.ToArray())
+        if ($new -ceq [IO.File]::ReadAllText($env:LOONI_BAT) -or -not $new.StartsWith('@set "LOONI_BAT=')) { return }
+        $code = ($new -split [char]10, 2)[1]
+        [void][ScriptBlock]::Create($code)
+        [IO.File]::WriteAllText($env:LOONI_BAT, $new)
+        Write-Host "`n  Updated the dashboard to the newest version." -ForegroundColor Green
+        $code
+    } catch { }
+}
 
 function Get-Apps {
     $keys = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
@@ -700,6 +723,8 @@ function Start-Listener {
 $adbPort = 5047
 $build = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($page)), 0, 8)
 $script:beat = $script:looked = $script:asked = [DateTime]::MinValue
+$new = Get-Update
+if ($new) { Invoke-Expression $new; return }
 try {
     $script:shared = Find-Shared
     $url = Start-Listener
@@ -708,6 +733,13 @@ try {
     Write-Host "`n  Looni Rejoiner dashboard: $url" -ForegroundColor Cyan
     Write-Host "  Keep this window open. Closing it only closes the dashboard, rejoining keeps going.`n"
     while ($true) {
+        if (([DateTime]::UtcNow - $script:checked).TotalMinutes -gt 30 -and ($new = Get-Update)) {
+            $env:LOONI_QUIET = '1'
+            $script:listener.Close()
+            $script:listener = $null
+            Invoke-Expression $new
+            return
+        }
         $context = $null
         try {
             $wait = $script:listener.GetContextAsync()

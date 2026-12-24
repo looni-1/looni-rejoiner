@@ -40,7 +40,7 @@ Run `rejoin`, pick option **1** and paste your private server link. That's it: i
 | --- | --- |
 | 1. Start Auto Rejoin | Each account rejoins on its own |
 | 2. Party | Friends on other PCs join your server and rejoin with you |
-| 3. Start Solo Follow Mode | Your own accounts on this PC rejoin together |
+| 3. Start Follow Mode (Local) | Your own accounts on this PC rejoin together |
 | 4. Dashboard | Live status, pause and stop |
 | 5. Set Private Server Link | One link for all accounts, or one each |
 | 6. Set Discord Webhook | Status, screenshots and pings on Discord |
@@ -61,36 +61,38 @@ Run `rejoin`, pick option **1** and paste your private server link. That's it: i
 
 ## Parties
 
-**Leader:** pick option 2, then **Make a Party**, and send the code to your friends. Pick **Start Rejoin** when you're ready.
+**Leader:** pick option 2, then **Make a Party**, and send the code to your friends. It's copied for you, and **Copy Party Code** copies it again. When everyone is in, pick **Start Rejoin**, then a follow mode. It starts the whole party at once.
 
-**Friends:** pick option 2, then **Join a Party**, and type the code. Your accounts join the leader's server.
+**Friends:** pick option 2, then **Join a Party**, and type the code. That's it: it waits in the background, even with Termux closed. When the leader starts, your accounts join their server.
 
 Everyone shows up on the party screen as soon as they enter the code, even before they're in game. 👑 is the Party Leader.
 
-The leader picks when everyone rejoins, under **Change Rejoin Mode**:
+The leader picks the follow mode:
 
-- **You only:** when the leader disconnects, everyone rejoins. When someone else disconnects, only they rejoin
-- **Anyone:** when any account disconnects, everyone rejoins
+- **Follow the Leader:** when the leader disconnects, everyone rejoins. When someone else disconnects, only they rejoin
+- **All Together:** when anyone disconnects, everyone rejoins
 
 The leader can also lock the party, kick people, change the server link and pick a new leader. To keep your own link, pick **Use My Own Link**.
 
 - With a public game link, Roblox can put people in different servers. Use a private server link to be in the same one
 - Only share the code with people you trust. Members can see the names, usernames and party link
 - The party server gets your nickname, Roblox usernames, whether you're in game and when you last dropped. It also gets the leader's server link if they agree to share it. Without a party, nothing is sent
-- A party ends after 24 hours with nobody in it. It holds up to 50 accounts
+- The party ends for everyone when the leader leaves. To keep it going, use **Make Someone Else Leader** first
+- A party also ends after 24 hours with nobody in it. It holds up to 50 accounts
 - If you clone an instance, clone it first, then join the party on each one
 
-## Solo follow mode
+## Follow mode (local)
 
-Like a party, but only for your own accounts on this PC. Start each MuMu instance with option 3 and pick when they rejoin together: when your main account disconnects, or when any of them does. Give them the same link to end up in the same server.
+Like a party, but only for your own accounts on this PC. Start each MuMu instance with option 3 and pick a mode: **Follow the Main** (when your main account disconnects, everyone rejoins) or **All Together** (when anyone disconnects, everyone rejoins). Give them the same link to end up in the same server.
 
-Parties and solo follow mode add a small script, `zz-rejoiner.luau`, to your executor's autoexecute folder. It checks who is in your server. Without an executor, they still work for disconnects.
+Parties and follow mode add a small script, `zz-rejoiner.luau`, to your executor's autoexecute folder. It checks who is in your server. Without an executor, they still work for disconnects.
 
 ## Dashboard on your PC
 
 See and control all your MuMu instances in your browser (Windows only):
 
-- Status, uptime, a 24-hour timeline and why each account rejoined
+- Status, uptime, a 24-hour timeline, why each account rejoined and how long it was in game before
+- An instance shows up as soon as you type `rejoin` in it, or while the rejoiner runs in the background
 - Start, pause, rejoin, update and stop
 - See the screen and change settings, including the server link
 - Notifications when an account is banned or keeps failing, or an instance stops answering
@@ -101,7 +103,7 @@ To get it, open **PowerShell** on your PC and paste:
 iwr -UseBasicParsing https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/dashboard.bat -OutFile "$([Environment]::GetFolderPath('Desktop'))\Looni Dashboard.bat"
 ```
 
-Then open **Looni Dashboard** on your desktop and keep its window open. To update it, close it and run the command again.
+Then open **Looni Dashboard** on your desktop and keep its window open. It updates itself.
 
 Names are hidden, so you can share your screen. Click one to show it. **Show screen** isn't hidden, so names in the game are visible there.
 
