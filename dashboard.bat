@@ -322,6 +322,7 @@ function draw() {
   morph($("app"), next);
 }
 
+let build = "";
 let alerts = false;
 try { alerts = localStorage.getItem("alerts") === "on" && Notification.permission === "granted"; } catch {}
 
@@ -417,6 +418,8 @@ async function poll() {
     const got = await (await fetch("/api/state", { headers: { "X-Looni": "1" }, signal: AbortSignal.timeout(8000) })).json();
     const at = Date.now(), ids = new Set();
     if (at - reached > 15000) born = at;
+    build = build || got.build;
+    if (got.build !== build && !rolling && !busy.size && !document.querySelector("dialog[open]")) return location.reload();
     found = got.found; seen = got.seen; lost = false; reached = at;
     for (const { id, age, text } of got.live) {
       ids.add(id);
@@ -577,7 +580,7 @@ function Get-State {
         }
     }
     $script:any = $live.Count -gt 0
-    ConvertTo-Json -Compress -InputObject @{ found = [bool]$script:shared; live = $live; seen = $seen }
+    ConvertTo-Json -Compress -InputObject @{ found = [bool]$script:shared; live = $live; seen = $seen; build = $build }
 }
 
 function Send-Order($body) {
@@ -695,6 +698,7 @@ function Start-Listener {
 }
 
 $adbPort = 5047
+$build = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($page)), 0, 8)
 $script:beat = $script:looked = $script:asked = [DateTime]::MinValue
 try {
     $script:shared = Find-Shared
