@@ -65,7 +65,7 @@ Use Chrome or another Chromium browser, because it can't read the key from Firef
 | **Roblox log fails** | Join a game, then check again. If it still fails, only crashes and freezes get noticed on that device, not kicks or disconnects |
 | **Screenshots fail, or your script shows a still screen** | Turn off the freeze check in **Settings** |
 | **Start after reboot isn't available** | It needs KernelSU, Magisk or APatch |
-| **Update failed** | Run the [install commands](README.md#3-install-the-rejoiner) again. Your settings are kept |
+| **Update failed** | Run the [install commands](README.md#install) again. Your settings are kept |
 | **PC dashboard says No answer** | Type `looni` in that instance and pick **Update**, then stop and start the rejoiner |
 | **Start, Show screen or Settings don't work on the PC dashboard** | In MuMu, turn on **Device Settings > Developer options > ADB debug: Enable local connection** |
 | **Termux opens the dashboard every time** | Delete `$PREFIX/etc/profile.d/rejoin.sh`. Starting the rejoiner adds it again |

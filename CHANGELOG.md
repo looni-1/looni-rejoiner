@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- **Got Delta key** shows in the log, Discord and dashboards only once Delta accepts the key
+
 ## 1.0.0
 
 Moved to a fresh repo. **Reinstall once** with the install commands in the [README](README.md#install). After that, type `looni` to update or uninstall. Your settings are kept.

@@ -4,7 +4,26 @@ Keeps your Roblox accounts online and in game. When one crashes, disconnects, ge
 
 Runs in Termux on rooted Android emulators, cloud phones and phones. It never asks for your Roblox password or cookie.
 
-**[Install](#install)** · **[How to use](#how-to-use)** · **[Parties](#parties)** · **[PC dashboard](#pc-dashboard)** · **[Guide](GUIDE.md)** · **[Problems](GUIDE.md#problems)** · **[What's new](CHANGELOG.md)**
+## Install
+
+Paste this in [Termux](https://github.com/termux/termux-app/releases) on your **rooted** device:
+
+```sh
+pkg upgrade -y && pkg install -y python
+curl -fL -o $PREFIX/bin/looni https://github.com/looni-1/looni-rejoiner/releases/latest/download/install.py
+chmod +x $PREFIX/bin/looni
+looni
+```
+
+Pick **1** for the rejoiner with Auto Delta Key, or **2** for the rejoiner only. Then type `rejoin` to start it.
+
+If it stops with a question like `openssl.cnf (Y/I/N/O/D/Z) [default=N]`, press **Enter**. This can happen more than once.
+
+**First time?** [Set up root](#set-up-root) before you paste it, then follow [First start](#first-start).
+
+**[Set up root](#set-up-root)** · **[How to use](#how-to-use)** · **[Parties](#parties)** · **[PC dashboard](#pc-dashboard)** · **[Guide](GUIDE.md)** · **[Problems](GUIDE.md#problems)** · **[What's new](CHANGELOG.md)**
+
+## Features
 
 - **Rejoins** after a crash, kick, disconnect, freeze, stuck loading screen or wrong game
 - **Runs every account** on the device. Including cloned Roblox apps and MuMuPlayer instances
@@ -15,12 +34,12 @@ Runs in Termux on rooted Android emulators, cloud phones and phones. It never as
 
 ## Requirements
 
-- An Android device with **root**, on **Android 7 or newer**.
+- An Android device with **root**, on **Android 7 or newer**
 - **[Termux](https://github.com/termux/termux-app/releases)**: download the file ending in `universal.apk`
 - **Roblox**, logged in
 - A **server link**: your private server's, or a game's normal link
 
-## Install
+## Set up root
 
 ### 1. Turn on root
 
@@ -47,29 +66,7 @@ Your Android version is in the Android **Settings** app, under **About phone** o
 
 2. If you're asked for Superuser access, tick **Remember choice forever** and tap **Allow**
 
-### 3. Install the rejoiner
-
-Paste this in Termux:
-
-```sh
-pkg upgrade -y && pkg install -y python
-curl -fL -o $PREFIX/bin/looni https://github.com/looni-1/looni-rejoiner/releases/latest/download/install.py
-chmod +x $PREFIX/bin/looni
-looni
-```
-
-If it stops with a question like `openssl.cnf (Y/I/N/O/D/Z) [default=N]`, press **Enter**. This can happen more than once.
-
-Then pick one:
-
-- **1. Install Rejoiner + Auto Delta Key:** also gets Delta's key for you
-- **2. Install Rejoiner:** raw rejoiner, no delta key solver.
-
-It downloads the right files for your device by itself.
-
-You only need these commands once. After this, just type `looni` to open the installer again.
-
-### 4. Start it
+## First start
 
 1. Type `rejoin`. Settings opens the first time: turn on what you want, then press **Enter**
 2. Pick **7** (Check Setup). When it asks to add a server link, press **Enter** and paste yours
