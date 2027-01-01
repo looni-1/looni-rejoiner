@@ -78,6 +78,10 @@ You only need these commands once. After this, just type `looni` to open the ins
 
 It keeps running after you close Termux.
 
+## Update or uninstall
+
+Type `looni`, then pick **3** (Update) or **4** (Uninstall). The menus in `rejoin` tell you when there's an update, and updating keeps your settings. Stop the rejoiner and start it again afterwards.
+
 ## How to use
 
 Type `rejoin` to open the menu. While it's running, you see the live status first. Press **3** there to get to the menu.
@@ -97,10 +101,6 @@ Type `rejoin` to open the menu. While it's running, you see the live status firs
 **Keep Roblox on screen.** Roblox disconnects when another app covers it for about 25 seconds, so the rejoiner brings it back to the front. Pause it first if you need another app for longer. With several Roblox apps, use floating or split windows.
 
 **On a phone,** set the screen lock to **Swipe** or **None** and keep it charging. The screen stays on while the rejoiner runs, so pause it when you want the screen off.
-
-### Update or uninstall
-
-Type `looni`, then pick **3** (Update) or **4** (Uninstall). The menus in `rejoin` tell you when there's an update, and updating keeps your settings. Stop the rejoiner and start it again afterwards.
 
 ## Parties
 
