@@ -1,10 +1,12 @@
 # Roblox Rejoiner
 
-Puts your Roblox accounts back in your private server when they crash, disconnect, get kicked or freeze. Runs in Termux on rooted Android phones, emulators and cloud phones.
+Puts your Roblox accounts back in your server when they crash, disconnect, get kicked or freeze. Runs in Termux on rooted Android emulators, cloud phones and phones.
 
 With a [party](#parties), friends on other PCs join your server and rejoin together with you.
 
 It never asks for your Roblox password or cookie.
+
+**[Install](#install)** · **[Download](https://github.com/looni-1/looni-rejoiner/releases/latest)** · **[What's new](CHANGELOG.md)** · **[Problems](#problems)**
 
 ## Requirements
 
@@ -42,11 +44,34 @@ su -c id
 
 ```sh
 pkg upgrade -y && pkg install -y python
-curl -fL -o ~/install.py https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/install.py
+curl -fL -o ~/install.py https://github.com/looni-1/looni-rejoiner/releases/latest/download/install.py
 python ~/install.py
 ```
 
 If it stops and asks something, like `openssl.cnf (Y/I/N/O/D/Z) [default=N]`, press **Enter** to use the default. It can ask more than once.
+
+Pick **1** to install the rejoiner with Auto Delta Key, or **2** for the rejoiner only. It downloads the right files for your device by itself.
+
+<details>
+<summary>Install from a zip instead</summary>
+
+1. Download the zip for your device from the [newest release](https://github.com/looni-1/looni-rejoiner/releases/latest). Not sure which one? Run `uname -m` in Termux
+
+| `uname -m` shows | Usually | Download |
+| --- | --- | --- |
+| `x86_64` | MuMu and most PC emulators | `looni-x86_64.zip` |
+| `aarch64` | Phones and most cloud phones | `looni-aarch64.zip` |
+
+2. Put the zip in your device's `Download` folder and paste this in Termux. Tap **Allow** if Android asks:
+
+```sh
+termux-setup-storage
+pkg upgrade -y && pkg install -y python unzip
+unzip -o ~/storage/downloads/looni-$(uname -m).zip -d ~
+python ~/looni-$(uname -m)/install.py
+```
+
+</details>
 
 **3. Check that it works**
 
@@ -122,7 +147,7 @@ See and control all your MuMu instances in your browser (Windows only):
 To get it, open **PowerShell** on your PC and paste:
 
 ```powershell
-iwr -UseBasicParsing https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/dashboard.bat -OutFile "$([Environment]::GetFolderPath('Desktop'))\Roblox Rejoiner.bat"
+iwr -UseBasicParsing https://github.com/looni-1/looni-rejoiner/releases/latest/download/dashboard.bat -OutFile "$([Environment]::GetFolderPath('Desktop'))\Roblox Rejoiner.bat"
 ```
 
 Then open **Roblox Rejoiner** on your desktop and keep its window open. It updates itself.
@@ -153,7 +178,7 @@ Only for emulators where Termux can't get root the normal way. It gets root thro
 
 ```sh
 pkg install -y android-tools
-curl -fL -o $PREFIX/bin/rootsh https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/rootsh
+curl -fL -o $PREFIX/bin/rootsh https://github.com/looni-1/looni-rejoiner/releases/latest/download/rootsh
 chmod +x $PREFIX/bin/rootsh
 rootsh id
 ```

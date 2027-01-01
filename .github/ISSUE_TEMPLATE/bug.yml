@@ -1,0 +1,39 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - MuMu Player
+        - Other emulator
+        - Cloud phone
+        - Phone
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: In rejoin, pick View Log, then attach log-<name>.txt from Download/looniRejoiner. Links, keys and party codes are hidden in it.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checked
+      options:
+        - label: Check Setup (option 7) passes
+        - label: I'm on the newest version (type looni)

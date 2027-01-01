@@ -1,10 +1,12 @@
 #!/data/data/com.termux/files/usr/bin/python
 import glob
+import io
 import os
 import shutil
 import subprocess
 import urllib.error
 import urllib.request
+import zipfile
 
 PREFIX = os.environ.get("PREFIX", "/data/data/com.termux/files/usr")
 HOME = os.environ.get("HOME", "/data/data/com.termux/files/home")
@@ -12,7 +14,7 @@ ANDROID = os.path.isdir("/data/data/com.termux")
 
 REJOIN_BIN = PREFIX + "/bin/rejoin"
 LOONI_BIN = PREFIX + "/bin/looni"
-BASE = "https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/"
+BASE = "https://github.com/looni-1/looni-rejoiner/releases/latest/download/"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 LOONI = HOME + "/looni"
@@ -92,6 +94,13 @@ def fetch(name):
         return r.read()
 
 
+def unpack(pack, names):
+    if all(os.path.isfile(f"{HERE}/{name}") for name in names):
+        return {name: fetch(name) for name in names}
+    with zipfile.ZipFile(io.BytesIO(fetch(pack + ".zip"))) as z:
+        return {name: z.read(f"{pack}/{name}") for name in names}
+
+
 def write_exec(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".new"
@@ -119,8 +128,9 @@ def put_compiled(folder, names, launcher, text):
     try:
         if not tag.endswith(".so"):
             raise ValueError("Python isn't working here")
+        files = unpack(f"looni-{tag.split('-')[2]}", [name + tag for name in names])
         for name in names:
-            write_exec(f"{new}/{name}{tag}", fetch(name + tag))
+            write_exec(f"{new}/{name}{tag}", files[name + tag])
             done = python("import sys; sys.path.insert(0, sys.argv[1]); __import__(sys.argv[2])", new, name)
             if done.returncode:
                 raise ValueError(f"{name} doesn't work on this device: {(done.stderr.strip().splitlines() or ['it crashed'])[-1]}")
@@ -131,8 +141,8 @@ def put_compiled(folder, names, launcher, text):
                 if os.path.basename(old) != name + tag:
                     os.remove(old)
         write_exec(launcher, text.encode())
-    except urllib.error.HTTPError as e:
-        print(f"{R}{f'There is no version for this device yet ({tag[1:-3]}).' if e.code == 404 else f'Download failed: {e}'}{X}")
+    except (urllib.error.HTTPError, KeyError) as e:
+        print(f"{R}{f'There is no version for this device yet ({tag[1:-3]}).' if getattr(e, 'code', 404) == 404 else f'Download failed: {e}'}{X}")
         return False
     except Exception as e:
         print(f"{R}Install failed: {e}{X}")

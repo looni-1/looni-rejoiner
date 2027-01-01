@@ -804,7 +804,7 @@ $ProgressPreference = 'SilentlyContinue'
 $Host.UI.RawUI.WindowTitle = 'Roblox Rejoiner Dashboard'
 $jobs = 'pause', 'resume', 'rejoin', 'restart', 'stop', 'start'
 
-$source = 'https://raw.githubusercontent.com/looni-1/looni-rejoiner/main/dashboard.bat'
+$source = 'https://github.com/looni-1/looni-rejoiner/releases/latest/download/dashboard.bat'
 
 function Get-Update {
     $script:checked = [DateTime]::UtcNow
