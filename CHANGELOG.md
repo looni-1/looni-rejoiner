@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.2
+
+- The installer shows a few short lines instead of all of Termux's output
+- Auto Delta Key starts again on devices where it couldn't find Chromium
+- The rejoiner recognizes Delta's new key screen, the one with **Receive Key**
+- The menu shows that **Start Auto Rejoin** also gets Delta keys
+- Auto Delta Key creates the key when the tasks are already done, instead of timing out
+- Roblox no longer restarts after a new key because Delta's editor covers its logo
+- Termux uses its main download server instead of a random one, unless you already picked one
+
 ## 1.0.1
 
 - **Got Delta key** shows in the log, Discord and dashboards only once Delta accepts the key

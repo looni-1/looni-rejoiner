@@ -9,15 +9,14 @@ Runs in Termux on rooted Android emulators, cloud phones and phones. It never as
 Paste this in [Termux](https://github.com/termux/termux-app/releases) on your **rooted** device:
 
 ```sh
-pkg upgrade -y && pkg install -y python
+ln -sfn $PREFIX/etc/termux/mirrors/default $PREFIX/etc/termux/chosen_mirrors
+pkg --check-mirror upgrade -y -o Dpkg::Options::=--force-confold && pkg install -y python
 curl -fL -o $PREFIX/bin/looni https://github.com/looni-1/looni-rejoiner/releases/latest/download/install.py
 chmod +x $PREFIX/bin/looni
 looni
 ```
 
 Pick **1** for the rejoiner with Auto Delta Key, or **2** for the rejoiner only. Then type `rejoin` to start it.
-
-If it stops with a question like `openssl.cnf (Y/I/N/O/D/Z) [default=N]`, press **Enter**. This can happen more than once.
 
 **First time?** [Set up root](#set-up-root) before you paste it, then follow [First start](#first-start).
 
@@ -85,7 +84,7 @@ Type `rejoin` to open the menu. While it's running, you see the live status firs
 
 | Option | What it does |
 | --- | --- |
-| **1. Start Auto Rejoin** | Keeps each account in your server |
+| **1. Start Auto Rejoin** | Keeps each account in your server. With Auto Delta Key, it also gets new keys by itself, so you never have to stop farming |
 | **2. Party** | Rejoins together with friends or your other instances |
 | **3. Dashboard** | Shows live status. Pause or stop it here |
 | **4. Set Server Link** | One link for all accounts, or one each |
@@ -93,7 +92,7 @@ Type `rejoin` to open the menu. While it's running, you see the live status firs
 | **6. Settings** | Freeze check, start after reboot, scheduled restart, copy setup to other instances, device name |
 | **7. Check Setup** | Shows what works on your device |
 | **8. View Log** | Shows what happened and saves a copy you can send when you need help |
-| **9. Get Delta Key** | Gets and enters a Delta key now |
+| **9. Get Delta Key Now** | Opens Roblox, gets a key and enters it. You don't need this to farm, option 1 already does it |
 
 **Keep Roblox on screen.** Roblox disconnects when another app covers it for about 25 seconds, so the rejoiner brings it back to the front. Pause it first if you need another app for longer. With several Roblox apps, use floating or split windows.
 

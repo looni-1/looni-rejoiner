@@ -29,6 +29,10 @@ OLD_SOLVER = (*(f"{DEFLARE}/{name}" for name in ("auto_key.py", "raw.py", "__pyc
 OLD_CONFIG = (HOME + "/.rejoin.json", HOME + "/.rejoin_status.json", HOME + "/.rejoin_msg",
               HOME + "/.rejoin_pause", HOME + "/rejoin.log")
 SHARED = "/sdcard/Download/looniRejoiner"
+MIRRORS = PREFIX + "/etc/termux"
+UPGRADE = (f"[ -e {MIRRORS}/chosen_mirrors ] || ln -sfn {MIRRORS}/mirrors/default {MIRRORS}/chosen_mirrors; "
+           "pkg --check-mirror upgrade -y -o Dpkg::Options::=--force-confold && pkg install -y python")
+PROBLEMS = "https://github.com/looni-1/looni-rejoiner/blob/main/GUIDE.md#problems"
 LAUNCHER = """#!/data/data/com.termux/files/usr/bin/python
 import sys
 
@@ -74,8 +78,10 @@ def yes(prompt, default=False):
 
 
 def run(cmd):
-    print(f"{C}$ {cmd}{X}")
-    return subprocess.run(["sh", "-c", cmd]).returncode
+    done = subprocess.run(["sh", "-c", cmd], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    if done.returncode and done.stdout.strip():
+        print("\n".join(done.stdout.strip().splitlines()[-8:]))
+    return done.returncode
 
 
 def root(cmd):
@@ -164,24 +170,26 @@ def put_self():
 def install_rejoiner():
     if not need_termux():
         return False
-    if run("pkg upgrade -y && pkg install -y python"):
-        print(f"{R}pkg install failed. Fix the errors above and try again.{X}")
+    had = os.path.exists(REJOIN_BIN)
+    print(f"{C}Updating Termux. This can take a few minutes...{X}")
+    if run(UPGRADE):
+        print(f"{R}Termux couldn't update, so nothing was installed. Fix: {PROBLEMS}{X}")
         return False
     put_self()
     print(f"{C}Getting the rejoiner...{X}")
     if not put_compiled(LOONI, ["looniRejoiner"], REJOIN_BIN, REJOIN_LAUNCHER):
         return False
-    print(f"{G}Rejoiner installed. Type {M}rejoin{G} to open it, or {M}looni{G} to update it later. If it was already running, stop it and start it again.{X}")
+    print(f"{G}Rejoiner installed. Type {M}rejoin{G} to open it.{' If it was running, stop it and start it again.' if had else ''}{X}")
     return True
 
 
 def install_solver():
     if not need_termux():
         return False
-    print(f"{C}Installing Chromium and Xvfb for the key solver...{X}")
+    print(f"{C}Getting Chromium for Auto Delta Key. This can take a few minutes...{X}")
     if run("pkg install -y x11-repo") or run("pkg install -y chromium xorg-server-xvfb"):
         print(f"{Y}Couldn't install Chromium or Xvfb. The rejoiner still works, but auto key won't until those are installed.{X}")
-    print(f"{C}Getting the solver...{X}")
+    print(f"{C}Getting Auto Delta Key...{X}")
     if not put_compiled(SOLVER, ["raw", "looniSolver"], SOLVER + "/auto_key.py", SOLVER_LAUNCHER):
         return False
     if os.path.isdir(DEFLARE) or os.path.isdir(OLD_PROFILE):
@@ -189,8 +197,7 @@ def install_solver():
         root("pkill -f 'chromium-stealt[h]'")
         root(f"[ ! -d {OLD_PROFILE} ] || [ -e {SOLVER}/chromium-profile ] || mv {OLD_PROFILE} {SOLVER}/chromium-profile")
         root(f"rm -rf {' '.join(OLD_SOLVER)}; rmdir {DEFLARE} 2>/dev/null")
-    print(f"{G}Solver installed to {SOLVER}. The rejoiner runs it by itself when Delta asks for a key.{X}")
-    print(f"{C}It starts its own Chromium on display :1 (CDP 127.0.0.1:9333). Never headless.{X}")
+    print(f"{G}Auto Delta Key installed.{X}")
     return True
 
 
